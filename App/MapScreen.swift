@@ -1,0 +1,283 @@
+import MopedCore
+import SwiftUI
+
+private enum Panel: Identifiable {
+    case layers, search, library, mark(Mark)
+
+    var id: String {
+        switch self {
+        case .layers: "layers"
+        case .search: "search"
+        case .library: "library"
+        case .mark(let mark): mark.id.uuidString
+        }
+    }
+}
+
+struct MapScreen: View {
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.openURL) private var openURL
+    @StateObject private var recorder: LocationRecorder
+    @StateObject private var library: Library
+    @StateObject private var map = MapCoordinator()
+    @State private var panel: Panel?
+    @State private var pinning = false
+    @State private var confirmFinish = false
+
+    init(journal: Journal) {
+        _recorder = StateObject(wrappedValue: LocationRecorder(journal: journal))
+        _library = StateObject(wrappedValue: Library(journal: journal))
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            notices
+            MapRenderer(map: map, overlays: overlays)
+                .id(map.settings.background)
+                .overlay {
+                    if pinning {
+                        Image(systemName: "plus.circle")
+                            .font(.title).foregroundStyle(.indigo).background(.regularMaterial, in: Circle())
+                            .allowsHitTesting(false)
+                    }
+                }
+            if map.settings.background == .standard || map.settings.background == .pale {
+                Link("出典：国土地理院（地理院タイル）",
+                     destination: URL(string: "https://maps.gsi.go.jp/development/ichiran.html")!)
+                    .font(.caption).padding(6).frame(maxWidth: .infinity, alignment: .trailing)
+                    .background(.regularMaterial)
+            }
+            controls
+        }
+        .tint(.indigo)
+        .sheet(item: $panel) { sheet in
+            switch sheet {
+            case .layers:
+                LayerSheet(map: map, library: library)
+                    .presentationDetents([.medium, .large])
+            case .search:
+                SearchSheet(map: map) { place in
+                    recorder.stopFollowing()
+                    map.select(place)
+                }
+                .presentationDetents([.medium, .large])
+            case .library:
+                LibrarySheet(library: library, map: map, recorder: recorder) { point in
+                    recorder.stopFollowing()
+                    map.center(on: point, width: 0.018)
+                }
+            case .mark(let mark):
+                MarkEditor(mark: mark, library: library, map: map) {
+                    cancelEditing()
+                }
+            }
+        }
+        .onChange(of: phase, initial: true) { _, value in recorder.sceneChanged(value) }
+        .onChange(of: recorder.current) { _, fix in
+            if recorder.following, let fix { map.center(on: fix.point) }
+        }
+        .onChange(of: recorder.following) { _, following in
+            if following, let fix = recorder.current { map.center(on: fix.point) }
+        }
+        .onChange(of: recorder.lastClosed) {
+            library.selectedTrip = nil
+            reload()
+        }
+        .onChange(of: map.settings.periodDays) { reload() }
+        .onChange(of: map.settings.tracks) { reload() }
+        .onChange(of: library.selectedTrip) { reload() }
+        .task { await library.reload(settings: map.settings) }
+        .confirmationDialog("今回の記録を終了しますか？", isPresented: $confirmFinish, titleVisibility: .visible) {
+            Button("終了して履歴に保存") { recorder.finish() }
+            Button("キャンセル", role: .cancel) {}
+        }
+    }
+
+    private var overlays: Overlays {
+        Overlays(history: map.settings.tracks ? library.lines : [],
+                 live: map.settings.tracks ? recorder.liveLines : [],
+                 marks: library.marks.filter(map.isVisible),
+                 current: recorder.current?.point,
+                 edit: { if !pinning && !map.drawing { panel = .mark($0) } },
+                 moved: { if recorder.following { recorder.stopFollowing() } })
+    }
+
+    private func reload() {
+        Task { await library.reload(settings: map.settings) }
+    }
+
+    private var header: some View {
+        HStack(spacing: 10) {
+            Button { panel = .layers } label: {
+                Label(map.settings.background.title, systemImage: "square.3.layers.3d")
+                    .font(.headline).lineLimit(1).minimumScaleFactor(0.75)
+                    .frame(minHeight: 44)
+            }
+            Spacer(minLength: 0)
+            if map.settings.background.canSearchApple {
+                icon("地点を検索", "magnifyingglass") { panel = .search }
+            }
+            icon(recorder.following ? "現在地の追従を解除" : "現在地を追従",
+                 recorder.following ? "location.fill" : "location") { recorder.request(.follow) }
+        }
+        .disabled(map.drawing || pinning)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 3)
+        .background(.bar)
+    }
+
+    private func icon(_ text: String, _ symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.title3.weight(.medium)).frame(width: 44, height: 44)
+        }
+        .accessibilityLabel(text)
+    }
+
+    @ViewBuilder private var notices: some View {
+        if let message = library.message {
+            notice(message, action: "閉じる") { library.message = nil }
+        }
+        if recorder.needsSettings {
+            notice(recorder.issue ?? "位置情報が使えません。設定で許可を確認してください。", action: "設定") {
+                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+            }
+        } else if let issue = recorder.issue {
+            warning(issue)
+        } else if recorder.reducedAccuracy && (recorder.following || recorder.recording) {
+            warning("正確な位置情報がオフです。精度の低い点は集計から除外します。")
+        }
+        if map.tileFailed && map.settings.background != .blank {
+            notice("一部の地理院タイルを表示できません。", action: "白地図へ") {
+                map.settings.background = .blank
+            }
+        } else if map.offline {
+            warning("オフラインです。背景地図や地点検索を利用できない場合があります。")
+        }
+        if let place = map.selectedPlace, map.settings.background.canSearchApple {
+            notice("検索地点：\(place.name)", action: "解除") { map.select(nil) }
+        } else if library.selectedTrip != nil && map.settings.tracks {
+            notice("選択した記録を表示中", action: "選択解除") { library.selectedTrip = nil }
+        }
+    }
+
+    private func warning(_ text: String) -> some View {
+        Text(text).font(.footnote).frame(maxWidth: .infinity, alignment: .leading)
+            .padding(10).background(Color.orange.opacity(0.16))
+    }
+
+    private func notice(_ text: String, action: String, perform: @escaping () -> Void) -> some View {
+        HStack {
+            Text(text).font(.footnote).lineLimit(3)
+            Spacer()
+            Button(action, action: perform).font(.subheadline.bold()).fixedSize()
+                .frame(minHeight: 44)
+        }
+        .padding(.horizontal, 14).background(Color(uiColor: .secondarySystemBackground))
+    }
+
+    private var controls: some View {
+        VStack(spacing: 6) {
+            if let trip = recorder.trip {
+                TripStatus(trip: trip, failed: recorder.storageFailed)
+            }
+            if map.drawing || pinning {
+                Text(pinning ? "地図を動かして中央の印を合わせます" : "指で線を描きます。描き直すと前の線を消します")
+                    .font(.footnote)
+                HStack {
+                    Button("キャンセル", action: cancelEditing)
+                    Spacer()
+                    Button(pinning ? "ここにピンを置く" : "線を保存") {
+                        let points = pinning ? [map.viewport.center] : map.draft
+                        panel = .mark(Mark(points: points, title: pinning ? "" : "手書き"))
+                    }
+                    .disabled(map.drawing && map.draft.count < 2)
+                    .buttonStyle(.borderedProminent)
+                }
+            } else {
+                HStack(spacing: 10) {
+                    Menu {
+                        Button("ピンを追加", systemImage: "mappin.and.ellipse") {
+                            recorder.stopFollowing()
+                            pinning = true
+                        }
+                        Button("線を描く", systemImage: "pencil.tip") {
+                            recorder.stopFollowing()
+                            map.drawing = true
+                        }
+                    } label: {
+                        Image(systemName: "pencil.tip.crop.circle").font(.title2).frame(width: 44, height: 44)
+                    }
+                    .accessibilityLabel("地図に書き込む")
+                    .disabled(recorder.recording)
+                    recordingButtons
+                        .disabled(recorder.busy || recorder.storageFailed)
+                    icon("走行履歴・メモ・バックアップ", "clock.arrow.circlepath") { panel = .library }
+                }
+                if recorder.trip == nil {
+                    Text("記録中は画面ロック後も位置情報を保存します")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 9)
+        .background(.bar)
+    }
+
+    @ViewBuilder private var recordingButtons: some View {
+        if recorder.trip == nil {
+            Button { recorder.request(.record) } label: {
+                Label("記録開始", systemImage: "record.circle")
+                    .font(.headline).frame(maxWidth: .infinity, minHeight: 32)
+            }
+            .buttonStyle(.borderedProminent)
+        } else {
+            Button {
+                if recorder.recording { recorder.pause() } else { recorder.request(.resume) }
+            } label: {
+                Text(recorder.recording ? "一時停止" : "再開")
+                    .font(.headline).lineLimit(1).minimumScaleFactor(0.7)
+                    .frame(maxWidth: .infinity, minHeight: 32)
+            }
+            .buttonStyle(.borderedProminent)
+            Button("終了", role: .destructive) { confirmFinish = true }
+                .buttonStyle(.bordered).controlSize(.large)
+        }
+    }
+
+    private func cancelEditing() {
+        map.drawing = false
+        map.draft = []
+        pinning = false
+    }
+}
+
+private struct TripStatus: View {
+    let trip: Trip
+    let failed: Bool
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let end = failed ? trip.updatedAt : context.date
+            let seconds = max(0, Int(end.timeIntervalSince(trip.startedAt)))
+            let delay = end.timeIntervalSince(trip.lastUsable?.time ?? trip.startedAt)
+            HStack {
+                Text(failed ? "保存中断" : (trip.state == .paused ? "休止中" : "記録中"))
+                    .foregroundStyle(failed ? Color.red : Color.indigo)
+                Spacer()
+                Text(String(format: "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60))
+                Spacer()
+                Text(String(format: "%.2f km", trip.distanceMeters / 1000))
+            }
+            .font(.headline.monospacedDigit())
+            if !failed && trip.state == .recording {
+                if delay > 30 {
+                    Text("有効な測位が30秒以上ありません").font(.footnote).foregroundStyle(.orange)
+                } else if trip.usableCount == 0 {
+                    Text("最初の測位を待っています").font(.footnote)
+                }
+            }
+        }
+    }
+}

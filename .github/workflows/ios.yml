@@ -1,0 +1,41 @@
+name: iOS ビルド
+
+on:
+  workflow_dispatch:
+    inputs:
+      ipa:
+        description: 実機向けの未署名IPAも生成する
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Swiftテストとシミュレータ向けビルド
+        if: ${{ !inputs.ipa }}
+        run: bash scripts/build-ios.sh
+      - name: Swiftテスト、シミュレータ・実機向けビルドとIPA生成
+        if: inputs.ipa
+        run: bash scripts/build-ios.sh --ipa
+      - name: 未署名IPAを保存
+        if: inputs.ipa
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: MopedMap-unsigned
+          path: build/MopedMap-unsigned.ipa
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1

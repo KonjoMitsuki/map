@@ -1,0 +1,51 @@
+# テスト報告
+
+## 2026-12-25　WSL2での検証
+
+Ubuntu 24.04 x86_64、Swift 6.2.3、SQLite 3.45.1。テスト用に生成した座標と一時DBを使用。コマンドの環境変数は [BUILD_GUIDE.md](BUILD_GUIDE.md) に記載。
+
+| 検証 | 結果 |
+|---|---|
+| `swift test --package-path Packages/MopedCore -c release -j 4` | Releaseビルド成功。XCTest 13件成功、失敗0件 |
+| `swiftc -frontend -parse -target arm64-apple-ios17.0 App/*.swift` | Swiftファイル9本の構文解析成功。Apple SDKを使った型検査・リンクは未実施 |
+| `actionlint .github/workflows/ios.yml`、`bash -n scripts/build-ios.sh` | actionlint 1.7.12とBashの構文検査で指摘なし |
+| プロジェクト設定 | openstep-parserで `.pbxproj` を読み、ターゲット、製品、ローカルPackage参照、両ビルド設定と共有スキームの対応を確認。PythonでXML、Info.plistの用途説明と背景モード、プライバシーマニフェストを解析 |
+| M03 地理院の接続 | `https://cyberjapandata.gsi.go.jp/xyz/{std,pale}/10/909/403.png` の各1件にHEADを送信し、両方ともHTTP 200、`image/png`。出典：[国土地理院](https://maps.gsi.go.jp/development/ichiran.html)。画面描画は未確認 |
+| 原本・除外設定 | 原本と最新仕様の機能IDは各30件で一致。`git check-ignore` で個人設定、証明書、GPX、DB、バックアップなどの例を確認 |
+| `bash scripts/build-ios.sh` | `xcodebuild: command not found`（終了127）。iOSビルド開始前に停止。IPAは未生成 |
+| GitHub Actions・実機 | 未実行。リモート未設定。実機と署名環境は未接続 |
+
+## 自動テストの対応表
+
+`Packages/MopedCore/Tests/MopedCoreTests/` 内のテスト。`TrackTests` 3件、`JournalTests` 8件、`ProjectionTests` 2件。
+
+| ID | ケース | 確認した内容 |
+|---|---|---|
+| E01 | `testE01PauseAndLateDeliveryNeverBridgeSegments` | 休止中の遅延点を除外し、再開地点へ線を引かない。終了後は再開不可 |
+| E05 | `testE05GapsJumpsAndPoorAccuracyDoNotInflateDistance` | 欠測、精度不良、位置の飛び、静止を含む距離・時間・平均速度 |
+| E05 | `testE05RejectsInvalidStaleDuplicateAndFuturePoints` | 無効座標・精度、時刻逆転、重複、未来の点を除外 |
+| E02・S01 | `testE02S01RelaunchPreservesCommittedBatchAndMarksItInterrupted` | DBを開き直して未終了セッションを一度だけ中断扱いにし、点と背景受信数を保持 |
+| E01・S01 | `testE01S01RejectsSecondStartStaleCallbacksAndActiveDeletion` | 二重開始、古い記録への追記、記録中の削除・書き出しを拒否 |
+| E02・S01 | `testE02S01BatchAndCountersRollBackTogetherOnWriteFailure` | SQLiteの更新を意図的に失敗させ、測位点・集計の両方が戻り、再試行できることを確認 |
+| E03・E04 | `testE03E04EachTripAndGapHaveIndependentLines` | 走行間と欠測区間を分離し、削除は対象の軌跡だけに反映 |
+| A01・A02・S02 | `testA01A02S02BackupRoundTripAndIdempotentImport` | ピン、線、GPSの往復、二重復元、メモ削除 |
+| S02 | `testS02ConflictRollsBackEarlierInserts` | 既存メモとの競合で、それ以前の追加も取り消す |
+| S02 | `testS02UnknownFormatAndInvalidCoordinatesAreRejected` | 未知の形式と不正な緯度を拒否 |
+| S02 | `testS02IncompleteOrOutOfRangeBackupLeavesJournalEmpty` | 測位点が不足したデータ、異常な日時の復元を拒否 |
+| A02 | `testA02PointReturnsToSameCoordinateAfterPanAndZoom` | 2D表示で移動・拡大・逆変換しても座標のずれが1 mm未満 |
+| M03 | `testM03TileBoundsAndDateline` | 日付変更線付近のタイル番号、ズーム上限、画面中央の被覆 |
+
+## 次の受入試験（すべて未実施）
+
+試験結果には機種、OS、Xcode、署名方式、合否、時刻差、件数のみを記録する。個人の位置・アカウント・端末IDを記載しない。移動中は操作せず、停車後に確認する。
+
+| 試験 | 手順と判定条件 |
+|---|---|
+| ビルド | macOSで手動CIを実行。シミュレータ向けDebugと実機向けReleaseの成功を別々に確認する。IPAの構造を検査し、実機起動は署名後に別途判定する |
+| M01・E01 | 初回起動時は自動で許可を求めないことを確認。現在地を押し、許可・拒否・おおよその位置・設定変更を試す。記録なしの追従を解除でき、地図を動かしても記録は続くこと |
+| E02・S01 | 前景で記録を開始し、最初の有効点を待つ。ロック時刻を控えて安全な場所を徒歩で5分以上移動。解除後に終了し、背景受信点数とJSONの `samples[].fix.time` を確認。ロック区間内に複数の測位点があり、復帰直前・直後だけに偏っていないこと。画面消灯、アプリ切替、低電力時を別に試す |
+| E01・E02 | 休止して移動し再開。休止中の点や直線補間がないこと。記録中の権限取り消しとアプリ終了も試し、前者は画面上、後者は次回起動時に中断を判別できること |
+| M02・M03・M06・M07 | Appleの検索中・選択中に地理院標準・淡色・白地図へ切替。検索結果の漏れ、遅着、二重記録がなく、中心・概算縮尺・レイヤー・追従が保たれること。機内モードでエラーと白地図への切替を確認 |
+| A01〜A04 | ピンと禁止・注意の線を登録。ズーム・移動・地図切替・再起動・編集・削除と、明暗両方での出典と視認性を確認する |
+| E03〜E05・S02 | 複数の記録を白地図と通常地図で表示し、期間と単独選択を確認。「ファイル」に書き出し、別のテスト用保存先で復元し、内容、件数、重複、競合を照合する |
+| 無料署名 | 更新前にテストデータを退避。プロファイル更新と上書き導入を分け、再起動、データ保持、許可、E02を再確認する。署名期限切れ後の復旧も別に記録する |

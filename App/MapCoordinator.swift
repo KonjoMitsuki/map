@@ -1,0 +1,191 @@
+import MapKit
+import MopedCore
+import Network
+import SwiftUI
+
+extension GeoPoint {
+    var coordinate: CLLocationCoordinate2D {
+        CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+    }
+}
+
+extension BackgroundMap {
+    var title: String {
+        switch self {
+        case .apple: "Appleマップ"
+        case .standard: "地理院地図・標準"
+        case .pale: "地理院地図・淡色"
+        case .blank: "開拓白地図"
+        }
+    }
+}
+
+extension Mark.Ink {
+    var color: Color {
+        switch self {
+        case .blue: .blue
+        case .red: .red
+        case .orange: .orange
+        case .purple: .purple
+        }
+    }
+
+    var name: String {
+        switch self {
+        case .blue: "青"
+        case .red: "赤"
+        case .orange: "オレンジ"
+        case .purple: "紫"
+        }
+    }
+}
+
+extension Mark.Kind {
+    var name: String {
+        switch self {
+        case .note: "メモ"
+        case .caution: "注意"
+        case .prohibited: "通行禁止"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .note: "mappin.circle.fill"
+        case .caution: "exclamationmark.triangle.fill"
+        case .prohibited: "minus.circle.fill"
+        }
+    }
+}
+
+struct MapSettings: Codable {
+    var background = BackgroundMap.apple
+    var pins = true
+    var strokes = true
+    var restrictions = true
+    var tracks = true
+    var periodDays = 0
+}
+
+// M07: Appleの検索結果は表示専用。永続化するMarkとは別の型にする。
+struct ApplePlace: Identifiable {
+    let id = UUID()
+    let name: String
+    let point: GeoPoint
+}
+
+@MainActor
+final class MapCoordinator: ObservableObject {
+    @Published var settings: MapSettings {
+        didSet {
+            if oldValue.background != settings.background {
+                cancelSearch()
+                selectedPlace = nil
+                tileFailed = false
+            }
+            if let data = try? JSONEncoder().encode(settings) {
+                UserDefaults.standard.set(data, forKey: "mapSettings")
+            }
+        }
+    }
+    @Published var viewport = Viewport(center: GeoPoint(35.6812, 139.7671), widthDegrees: 0.025)
+    @Published private(set) var cameraRequest = UUID()
+    @Published var drawing = false
+    @Published var draft: [GeoPoint] = []
+    @Published var tileFailed = false
+    @Published private(set) var offline = false
+
+    @Published var query = ""
+    @Published private(set) var places: [ApplePlace] = []
+    @Published private(set) var selectedPlace: ApplePlace?
+    @Published private(set) var searching = false
+    @Published private(set) var searchIssue: String?
+    private var search: MKLocalSearch?
+    private let network = NWPathMonitor()
+
+    init() {
+        if let data = UserDefaults.standard.data(forKey: "mapSettings"),
+           let saved = try? JSONDecoder().decode(MapSettings.self, from: data) {
+            settings = saved
+        } else {
+            settings = MapSettings()
+        }
+        network.pathUpdateHandler = { [weak self] path in
+            let disconnected = path.status != .satisfied
+            Task { @MainActor in self?.offline = disconnected }
+        }
+        network.start(queue: DispatchQueue(label: "MopedMap.Network"))
+    }
+
+    deinit { network.cancel() }
+
+    func center(on point: GeoPoint, width: Double? = nil) {
+        viewport = Viewport(center: point, widthDegrees: width ?? viewport.widthDegrees)
+        cameraRequest = UUID()
+    }
+
+    func cancelSearch() {
+        search?.cancel()
+        search = nil
+        searching = false
+        places = []
+        searchIssue = nil
+    }
+
+    func searchPlaces() {
+        cancelSearch()
+        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard settings.background.canSearchApple, !text.isEmpty else { return }
+        let request = MKLocalSearch.Request()
+        request.naturalLanguageQuery = text
+        request.region = viewport.region
+        let operation = MKLocalSearch(request: request)
+        search = operation
+        searching = true
+        operation.start { [weak self, weak operation] response, error in
+            guard let self, let operation, self.search === operation,
+                  self.settings.background.canSearchApple else { return }
+            self.search = nil
+            self.searching = false
+            self.places = (response?.mapItems ?? []).compactMap { item -> ApplePlace? in
+                let coordinate: CLLocationCoordinate2D
+                if #available(iOS 26, *) {
+                    coordinate = item.location.coordinate
+                } else {
+                    coordinate = item.placemark.coordinate
+                }
+                let point = GeoPoint(coordinate.latitude, coordinate.longitude)
+                guard point.isValid else { return nil }
+                return ApplePlace(name: item.name ?? text, point: point)
+            }
+            if self.places.isEmpty {
+                self.searchIssue = error == nil ? "候補が見つかりません。" : "検索に失敗しました。通信状態と検索語を確認してください。"
+            }
+        }
+    }
+
+    func select(_ place: ApplePlace?) {
+        guard settings.background.canSearchApple else { return }
+        selectedPlace = place
+        if let place { center(on: place.point, width: 0.008) }
+    }
+
+    func isVisible(_ mark: Mark) -> Bool {
+        if mark.kind != .note { return settings.restrictions }
+        return mark.isPin ? settings.pins : settings.strokes
+    }
+
+    func revealLayer(for mark: Mark) {
+        if mark.kind != .note { settings.restrictions = true }
+        else if mark.isPin { settings.pins = true }
+        else { settings.strokes = true }
+    }
+}
+
+extension Viewport {
+    var region: MKCoordinateRegion {
+        let width = min(180, max(0.00001, widthDegrees))
+        return MKCoordinateRegion(center: center.coordinate,
+                                  span: MKCoordinateSpan(latitudeDelta: width / 4, longitudeDelta: width))
+    }
+}

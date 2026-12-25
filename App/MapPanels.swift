@@ -1,0 +1,191 @@
+import MopedCore
+import SwiftUI
+
+struct LayerSheet: View {
+    @ObservedObject var map: MapCoordinator
+    @ObservedObject var library: Library
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    ForEach(BackgroundMap.allCases, id: \.self) { source in
+                        Button {
+                            map.settings.background = source
+                        } label: {
+                            HStack {
+                                Text(source.title).foregroundStyle(.primary)
+                                Spacer()
+                                if map.settings.background == source {
+                                    Image(systemName: "checkmark").accessibilityLabel("選択中")
+                                }
+                            }
+                        }
+                    }
+                } header: {
+                    Text("背景地図")
+                } footer: {
+                    Text("施設・住所の検索はAppleマップのみです。地理院地図は表示範囲のタイルを国土地理院から取得します。Googleマップは請求設定と利用条件の確認前です。")
+                }
+                Section("表示するレイヤー") {
+                    Toggle("走行ログ", isOn: $map.settings.tracks)
+                    Toggle("ピンとメモ", isOn: $map.settings.pins)
+                    Toggle("手書き", isOn: $map.settings.strokes)
+                    Toggle("通行禁止・注意", isOn: $map.settings.restrictions)
+                    Picker("走行ログの期間", selection: $map.settings.periodDays) {
+                        Text("すべて").tag(0)
+                        Text("過去7日").tag(7)
+                        Text("過去30日").tag(30)
+                    }
+                    .onChange(of: map.settings.periodDays) { library.selectedTrip = nil }
+                    Button("走った道だけを白地図で見る") {
+                        map.settings.background = .blank
+                        map.settings.tracks = true
+                        map.settings.pins = false
+                        map.settings.strokes = false
+                        map.settings.restrictions = false
+                        dismiss()
+                    }
+                }
+                Section("地図と案内について") {
+                    Link("出典：国土地理院・地理院タイル一覧",
+                         destination: URL(string: "https://maps.gsi.go.jp/development/ichiran.html")!)
+                    Text("原付の経路案内、通行可否の判定、二段階右折の案内には未対応です。現地の標識と交通規制を優先してください。")
+                        .font(.footnote)
+                }
+            }
+            .navigationTitle("地図とレイヤー")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button("完了") { dismiss() } }
+        }
+    }
+}
+
+struct SearchSheet: View {
+    @ObservedObject var map: MapCoordinator
+    let choose: (ApplePlace) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    HStack {
+                        TextField("施設名・住所", text: $map.query)
+                            .focused($focused)
+                            .submitLabel(.search)
+                            .onSubmit(submit)
+                            .onChange(of: map.query) { map.cancelSearch() }
+                        Button("検索", action: submit)
+                            .disabled(map.query.isEmpty || map.searching)
+                    }
+                } footer: {
+                    Text("検索語と地図の表示範囲をAppleに送信します。候補はこの地図でのみ表示し、履歴に保存しません。")
+                }
+                if map.searching { ProgressView("検索中") }
+                if let error = map.searchIssue { Text(error) }
+                ForEach(map.places) { place in
+                    Button {
+                        choose(place)
+                        dismiss()
+                    } label: {
+                        Label(place.name, systemImage: "mappin")
+                    }
+                }
+            }
+            .navigationTitle("Appleマップで検索")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button("閉じる") { dismiss() } }
+            .onAppear { focused = true }
+            .onDisappear { map.cancelSearch() }
+        }
+    }
+
+    private func submit() {
+        focused = false
+        map.searchPlaces()
+    }
+}
+
+struct MarkEditor: View {
+    @State var mark: Mark
+    @ObservedObject var library: Library
+    @ObservedObject var map: MapCoordinator
+    let saved: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var deleting = false
+    @State private var failed = false
+    @State private var busy = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("タイトル", text: $mark.title)
+                    TextField("メモ", text: $mark.memo, axis: .vertical).lineLimit(3...8)
+                    TextField("タグ（カンマ区切り）", text: $mark.tags)
+                }
+                Section {
+                    Picker("種類", selection: $mark.kind) {
+                        ForEach(Mark.Kind.allCases, id: \.self) { kind in
+                            Label(kind.name, systemImage: kind.icon).tag(kind)
+                        }
+                    }
+                    .onChange(of: mark.kind) {
+                        if mark.kind == .prohibited { mark.ink = .red }
+                        if mark.kind == .caution { mark.ink = .orange }
+                    }
+                    Picker("色", selection: $mark.ink) {
+                        ForEach(Mark.Ink.allCases, id: \.self) { ink in
+                            Text(ink.name).tag(ink)
+                        }
+                    }
+                    if !mark.isPin {
+                        LabeledContent("線の太さ") {
+                            Slider(value: $mark.width, in: 2...12, step: 1)
+                        }
+                    }
+                } footer: {
+                    Text("「通行禁止」は自分で登録する回避対象です。道路との照合や経路への反映は未対応です。")
+                }
+                if library.marks.contains(where: { $0.id == mark.id }) {
+                    Button("削除", role: .destructive) { deleting = true }
+                }
+                if failed { Text("保存内容を変更できません。").foregroundStyle(.red) }
+            }
+            .navigationTitle(mark.isPin ? "地点メモ" : "手書きの線")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("キャンセル") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("保存") { commit(delete: false) }.disabled(!mark.isValid)
+                }
+            }
+            .disabled(busy)
+            .confirmationDialog("地図から削除しますか？", isPresented: $deleting, titleVisibility: .visible) {
+                Button("削除", role: .destructive) { commit(delete: true) }
+            }
+        }
+    }
+
+    private func commit(delete: Bool) {
+        busy = true
+        Task {
+            defer { busy = false }
+            do {
+                if delete {
+                    try await library.deleteMark(mark.id)
+                } else {
+                    try await library.save(mark)
+                    map.revealLayer(for: mark)
+                }
+                saved()
+                dismiss()
+            } catch {
+                failed = true
+            }
+        }
+    }
+}
