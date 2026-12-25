@@ -10,7 +10,7 @@ struct FlatRenderer: View {
 
     var body: some View {
         GeometryReader { bounds in
-            let projection = Projection(viewport: map.viewport, size: bounds.size, drag: drag, scale: zoom)
+            let projection = Projection(viewport: map.viewport, size: bounds.size, drag: drag, scale: Double(zoom))
             ZStack(alignment: .topLeading) {
                 Color(uiColor: .systemBackground)
                 if map.settings.background != .blank {
@@ -55,7 +55,7 @@ struct FlatRenderer: View {
         }.onEnded { value in
             map.viewport = Projection(viewport: map.viewport, size: size,
                                       drag: value.first?.translation ?? .zero,
-                                      scale: value.second?.magnification ?? 1).viewport
+                                      scale: Double(value.second?.magnification ?? 1)).viewport
         }
     }
 
