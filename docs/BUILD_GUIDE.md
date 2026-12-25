@@ -24,13 +24,17 @@ SwiftUI、MapKit、Core Locationを含むアプリのビルドには、macOSとi
 
 ## 2. Mac購入前にGitHub Actionsを使う
 
-1. 利用するGitHubリポジトリと公開範囲を決めます。登録や課金が必要な場合は、作業前に確認してください。今回の環境にはリモートの設定がありません。
+初回の成功は検証用ブランチの [f7c6f0a](https://github.com/KonjoMitsuki/map/actions/runs/51711038615) です。`main` の初回コミット `7e07075` には座標変換とピンチ操作の修正が含まれません。手動で再ビルドするときは、修正を反映した `main` を使ってください。
+
+1. 接続先は公開リポジトリ [KonjoMitsuki/map](https://github.com/KonjoMitsuki/map) です。既定ブランチは `main`、Gitのオブジェクト形式はSHA-256です。
 2. [Actionsの利用量と料金](https://docs.github.com/en/billing/concepts/product-billing/github-actions)を確認します。非公開の場合、標準macOS runnerも計算量の枠を消費します。支払い方法がある場合は、[予算到達時に利用を停止する設定](https://docs.github.com/en/billing/how-tos/set-up-budgets)と残りの枠を確認してください。通知だけでは費用を止められません。
 3. `git status --short -uall` で内容を確認します。実データ、署名情報、個人設定を除き、プロジェクト・パッケージ・スクリプト・ワークフロー・文書と原本を既定ブランチへ反映します。`.github/workflows/ios.yml` が既定ブランチ上にあることが手動起動の条件です。
-4. GitHubの **Actions → iOS ビルド → Run workflow** を開きます。初回はIPAのチェックを外して実行します。`macos-26` のXcodeバージョン、共通テスト、シミュレータ向けDebugビルドの結果を順に確認します。プッシュ時の自動実行はありません。
-5. 実機向けの検証が必要になったら、IPAの項目を有効にして再実行します。Releaseの `iphoneos` 向けアプリを署名なしでビルドし、プラットフォーム、`location`、arm64、ZIP構造を確認します。成功時はArtifactsの `MopedMap-unsigned` をダウンロードし、外側のZIPを展開します。保存期間は1日、ジョブの上限は20分です。
+4. [Actions → iOS ビルド](https://github.com/KonjoMitsuki/map/actions/workflows/ios.yml) で「Run workflow」を開き、`main` を選びます。シミュレータ向けの検証だけならIPAのチェックを外します。`macos-26` のXcodeバージョン、共通テスト、シミュレータ向けDebugビルドの結果を順に確認します。`main` へのプッシュでは自動実行しません。
+5. 実機向けの検証にはIPAの項目を有効にして実行します。Releaseの `iphoneos` 向けアプリを署名なしでビルドし、プラットフォーム、`location`、arm64、ZIP構造を確認します。成功したら[GitHubにログイン](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts)し、実行結果の「Artifacts」から `MopedMap-unsigned` をダウンロードして外側のZIPを展開します。保存期間は1日、ジョブの上限は20分です。
 
 `MopedMap-unsigned.ipa` は `Payload/MopedMap.app` を収めた未署名の検証用ファイルです。そのままではiPhoneに導入できません。Apple Account、証明書、ペアリング情報をCIに渡す必要はありません。
+
+GitのSSH接続と、Actionsの手動起動に使うGitHubの認証は別です。SSHでプッシュできても、GitHub CLIが未認証の場合はブラウザで実行してください。初回検証に使った `ci/ios-build-7e07075` では、そのブランチへのプッシュに限ってビルドを起動します。
 
 ## 3. Macでローカルビルドする
 

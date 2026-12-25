@@ -13,7 +13,22 @@ Ubuntu 24.04 x86_64、Swift 6.2.3、SQLite 3.45.1。テスト用に生成した�
 | M03 地理院の接続 | `https://cyberjapandata.gsi.go.jp/xyz/{std,pale}/10/909/403.png` の各1件にHEADを送信し、両方ともHTTP 200、`image/png`。出典：[国土地理院](https://maps.gsi.go.jp/development/ichiran.html)。画面描画は未確認 |
 | 原本・除外設定 | 原本と最新仕様の機能IDは各30件で一致。`git check-ignore` で個人設定、証明書、GPX、DB、バックアップなどの例を確認 |
 | `bash scripts/build-ios.sh` | `xcodebuild: command not found`（終了127）。iOSビルド開始前に停止。IPAは未生成 |
-| GitHub Actions・実機 | 未実行。リモート未設定。実機と署名環境は未接続 |
+| GitHub Actions・実機 | WSLでの初回検証時はリモート未設定。接続後のビルド結果は次節を参照。実機と署名環境は未接続 |
+
+## 2026-12-25　GitHub Actionsでの検証
+
+公開リポジトリの `ci/ios-build-7e07075` で標準の `macos-26` ランナーを使用。`main` との最初の差分は、SSHでのプッシュから実行するためのワークフローだけ。
+
+| 実行 | 結果 |
+|---|---|
+| [初回：55ba94b](https://github.com/KonjoMitsuki/map/actions/runs/51710370280) | SHA-256リポジトリのチェックアウト成功。共通パッケージのコンパイルで `CGSize.zero` の参照と `CGRect` の型検査に失敗し、iOS向けビルドの前に停止 |
+| 修正後のWSL | `swift test --package-path Packages/MopedCore -c release --filter ProjectionTests` でM03・A02の2件が成功 |
+| [2回目：7d3d8e6](https://github.com/KonjoMitsuki/map/actions/runs/51710654974) | Xcode 26.6。macOSで共通テスト13件成功。シミュレータ向けビルドは `FlatRenderer.swift` の倍率の型変換で失敗。実機向けビルドは未実施 |
+| [3回目：f7c6f0a](https://github.com/KonjoMitsuki/map/actions/runs/51711038615) | Xcode 26.6。共通テスト13件成功、失敗0件。シミュレータ向けDebug・実機向けReleaseの両方が成功。`iphoneos`、背景モードの `location`、arm64、ZIPの整合性と実行ファイルの格納場所を確認し、未署名IPAをアップロード |
+
+成果物 `MopedMap-unsigned` の保存期間は1日。外側のZIPを展開した後の `MopedMap-unsigned.ipa` のSHA-256は `22aa7fffb84f2f96bea1eff199a28c2a33c4406aec031b18033a2cd4121e296e`。この値は3回目のビルドに対するもので、再ビルド時には変わり得る。
+
+シミュレータでの起動と画面撮影は、検証用ブランチ `ci/simulator-shot` の別ジョブ（[run 51713779865](https://github.com/KonjoMitsuki/map/actions/runs/51713779865)）でも試したが、macOSランナーを確保できず15分の待機後に失敗した。シミュレータでの起動、署名、実機への導入と測位、再署名後のデータ保持は未検証。
 
 ## 自動テストの対応表
 
@@ -41,7 +56,7 @@ Ubuntu 24.04 x86_64、Swift 6.2.3、SQLite 3.45.1。テスト用に生成した�
 
 | 試験 | 手順と判定条件 |
 |---|---|
-| ビルド | macOSで手動CIを実行。シミュレータ向けDebugと実機向けReleaseの成功を別々に確認する。IPAの構造を検査し、実機起動は署名後に別途判定する |
+| 起動 | シミュレータで初回起動し、地図が表示されることを確認する。iPhoneでは署名・導入後にアイコンから起動し、同じ操作を確認する |
 | M01・E01 | 初回起動時は自動で許可を求めないことを確認。現在地を押し、許可・拒否・おおよその位置・設定変更を試す。記録なしの追従を解除でき、地図を動かしても記録は続くこと |
 | E02・S01 | 前景で記録を開始し、最初の有効点を待つ。ロック時刻を控えて安全な場所を徒歩で5分以上移動。解除後に終了し、背景受信点数とJSONの `samples[].fix.time` を確認。ロック区間内に複数の測位点があり、復帰直前・直後だけに偏っていないこと。画面消灯、アプリ切替、低電力時を別に試す |
 | E01・E02 | 休止して移動し再開。休止中の点や直線補間がないこと。記録中の権限取り消しとアプリ終了も試し、前者は画面上、後者は次回起動時に中断を判別できること |

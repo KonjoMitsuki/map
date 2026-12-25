@@ -2,7 +2,7 @@
 
 日本の第一種原付での日常移動やツーリングに使う、個人向けのiPhoneアプリです。走った道と自分で書き込んだ内容を、通常の地図や白地図で見返せるようにします。
 
-**現在はPhase 0です。** WSLで記録・保存・座標変換をテストしました。iOSアプリのビルド、実機での測位、署名更新は未確認です。原付経路・音声案内・二段階右折の案内はまだ使えません。
+**現在はPhase 0です。** [GitHub Actionsでの検証](https://github.com/KonjoMitsuki/map/actions/runs/51711038615)で共通テスト13件が通り、シミュレータ向けビルドと実機向けの未署名IPA生成に成功しました。起動、実機での測位、署名更新は未確認です。原付経路・音声案内・二段階右折の案内はまだ使えません。
 
 ## 構成
 
@@ -40,6 +40,7 @@ swift test --package-path Packages/MopedCore
 
 | 内容 | 参照先 |
 |---|---|
+| ドキュメント | [構成・使い方・導入の図解ガイド](docs/guide.html)（単一HTML） |
 | 要件 | [最新仕様](docs/SPEC.md)・[原本 v0.2](moped_map_spec_v0.2.md) |
 | 設計 | [構成と保存形式](docs/ARCHITECTURE.md)・[技術選定、費用、規約](docs/DECISIONS.md) |
 | 進捗 | [ロードマップ](docs/ROADMAP.md)・[開発ログ](docs/DEV_LOG.md) |
