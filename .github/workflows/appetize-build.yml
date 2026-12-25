@@ -1,0 +1,47 @@
+name: Appetize Simulator Build
+
+on:
+  push:
+    branches: [ci/appetize-build]
+    paths:
+      - '.github/workflows/appetize-build.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: appetize-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 共通テストとiOSシミュレータビルド
+        run: bash scripts/build-ios.sh
+      - name: Simulator ARMバンドルの確認とZIP化
+        shell: bash
+        run: |
+          set -euo pipefail
+          app=build/DerivedData/Build/Products/Debug-iphonesimulator/MopedMap.app
+          archive=build/MopedMap-simulator.zip
+          test -d "$app"
+          test "$(plutil -extract DTPlatformName raw "$app/Info.plist")" = iphonesimulator
+          xcrun lipo "$app/MopedMap" -verify_arch arm64
+          xcrun lipo -info "$app/MopedMap"
+          ditto -c -k --norsrc --keepParent "$app" "$archive"
+          unzip -tq "$archive"
+          test "$(unzip -Z1 "$archive" | grep -Fxc 'MopedMap.app/MopedMap')" -eq 1
+          shasum -a 256 "$archive"
+      - name: Simulator ZIPを保存
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: MopedMap-simulator
+          path: build/MopedMap-simulator.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
