@@ -21,24 +21,32 @@ jobs:
       - name: シミュレータで起動して撮影
         shell: bash
         run: |
-          set -euo pipefail
+          set -x
           xcrun simctl list runtimes
           udid=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; devs=[x for xs in d.values() for x in xs if x.get("isAvailable") and x["name"].startswith("iPhone")]; print(devs[0]["udid"] if devs else "")')
           test -n "$udid"
           echo "Using simulator $udid"
           xcrun simctl boot "$udid" || true
-          xcrun simctl bootstatus "$udid" -b
-          xcrun simctl status_bar "$udid" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
+          for i in $(seq 1 40); do
+            state=$(xcrun simctl list devices -j | python3 -c 'import json,sys; u=sys.argv[1]; d=json.load(sys.stdin)["devices"]; print(next((x["state"] for xs in d.values() for x in xs if x["udid"]==u), "unknown"))' "$udid")
+            echo "boot state [$i]: $state"
+            if [ "$state" = "Booted" ]; then break; fi
+            sleep 3
+          done
+          open -a Simulator || true
+          sleep 25
           app=build/DerivedData/Build/Products/Debug-iphonesimulator/MopedMap.app
           test -d "$app"
           xcrun simctl install "$udid" "$app"
           xcrun simctl privacy "$udid" grant location org.example.MopedMap || true
-          xcrun simctl launch "$udid" org.example.MopedMap
-          sleep 10
+          for i in $(seq 1 10); do
+            xcrun simctl launch "$udid" org.example.MopedMap && break || sleep 5
+          done
+          sleep 12
           mkdir -p docs/images
           xcrun simctl io "$udid" screenshot docs/images/simulator-home.png
           ls -l docs/images/simulator-home.png
-          xcrun simctl spawn "$udid" log show --last 20s --predicate 'process == "MopedMap"' 2>/dev/null | tail -30 || true
+          xcrun simctl spawn "$udid" log show --last 25s --predicate 'process == "MopedMap"' 2>/dev/null | tail -30 || true
       - name: ビルドエラーを表示
         if: failure()
         shell: bash
