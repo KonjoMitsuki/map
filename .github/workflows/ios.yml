@@ -24,12 +24,16 @@ jobs:
         run: |
           set -o pipefail
           bash scripts/build-ios.sh --ipa 2>&1 | tee "$RUNNER_TEMP/ios-build.log"
-          shasum -a 256 build/MopedMap-unsigned.ipa
-      - name: コンパイラのエラーをチェック結果に表示
-        if: failure()
+          echo "::notice::$(shasum -a 256 build/MopedMap-unsigned.ipa)"
+      - name: テストとビルドの結果を表示
+        if: always()
         run: |
           if [[ -f "$RUNNER_TEMP/ios-build.log" ]]; then
-            awk '/error:|failed:|failed \(|No such file|unbound variable/ && n++ < 12 {
+            awk '/^Xcode |Test Suite .All tests. (passed|failed)|Executed [0-9]+ tests, with|^\*\* BUILD / && !seen[$0]++ {
+              print "::notice::" substr($0,1,200)
+            }
+            /error:|failed:|failed \(|No such file|unbound variable|\.swift:.*warning:/ && !/^[[:space:]]*\|/ && !seen[$0]++ && n++ < 25 {
+              if (/warning:/) { print "::warning::" substr($0,1,600); next }
               gsub(/%/, "%25"); print "::error::" substr($0,1,600)
             }' "$RUNNER_TEMP/ios-build.log"
           fi
