@@ -49,6 +49,8 @@ struct LayerSheet: View {
                             Text(mode.title).tag(Optional(mode))
                         }
                     }
+                    .accessibilityLabel("走行ログの移動手段")
+                    .accessibilityValue(map.settings.travelFilter?.title ?? "すべて")
                     .accessibilityIdentifier("layers.travelMode")
                     .onChange(of: map.settings.travelFilter) { library.selectedTrip = nil }
                     Button("走った道だけを白地図で見る") {

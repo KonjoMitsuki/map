@@ -41,6 +41,7 @@ struct LibrarySheet: View {
                         } label: {
                             TripSummary(trip: trip)
                         }
+                        .accessibilityLabel("\(trip.startedAt.formatted(date: .abbreviated, time: .shortened))、\(trip.effectiveTravelMode.title)、\(String(format: "%.2f km", trip.distanceMeters / 1000))" + (trip.state == .interrupted ? "、中断" : "") + (trip.gapCount > 0 ? "、欠測あり" : ""))
                         .accessibilityIdentifier("history.trip")
                         .swipeActions {
                             Button("削除", role: .destructive) {
@@ -122,6 +123,8 @@ private struct TripDetail: View {
                         ForEach(TravelMode.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
                     .pickerStyle(.menu)
+                    .accessibilityLabel("移動手段")
+                    .accessibilityValue(trip.effectiveTravelMode.title)
                     .accessibilityIdentifier("trip.travelMode")
                     .disabled(savingMode)
                 }
@@ -207,12 +210,14 @@ private struct BackupView: View {
             document = nil
             switch outcome {
             case .success: result = "書き出しました。"
-            case .failure: result = "書き出せませんでした。"
+            case .failure(let error): result = (error as? CocoaError)?.code == .userCancelled ? nil : "書き出せませんでした。"
             }
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { outcome in
-            guard case .success(let url) = outcome else { result = "ファイルを開けません。"; return }
-            read(url)
+            switch outcome {
+            case .success(let url): read(url)
+            case .failure(let error): result = (error as? CocoaError)?.code == .userCancelled ? nil : "ファイルを開けません。"
+            }
         }
         .confirmationDialog("まだ端末にない記録を追加しますか？", isPresented: $confirm, titleVisibility: .visible) {
             Button("復元する") { restore() }
@@ -243,11 +248,7 @@ private struct BackupView: View {
                 pending = try await Task.detached {
                     let access = url.startAccessingSecurityScopedResource()
                     defer { if access { url.stopAccessingSecurityScopedResource() } }
-                    let file = try FileHandle(forReadingFrom: url)
-                    defer { try? file.close() }
-                    guard let data = try file.read(upToCount: Journal.maxBackupBytes + 1),
-                          data.count <= Journal.maxBackupBytes else { throw TripError.invalidData }
-                    return data
+                    return try BackupFileInput.read(url)
                 }.value
                 confirm = true
             } catch {

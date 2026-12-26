@@ -24,7 +24,7 @@ concurrency:
 jobs:
   build:
     runs-on: ${{ github.ref == 'refs/heads/dev/phase1-map-20261226' && 'macos-26-intel' || 'macos-26' }}
-    timeout-minutes: ${{ (contains(github.event.head_commit.message, '[phase-check]') || contains(github.event.head_commit.message, '[pan-check]') || contains(github.event.head_commit.message, '[mode-check]')) && 40 || 20 }}
+    timeout-minutes: ${{ (contains(github.event.head_commit.message, '[phase-check]') || contains(github.event.head_commit.message, '[pan-check]') || contains(github.event.head_commit.message, '[mode-check]') || contains(github.event.head_commit.message, '[file-check]') || contains(github.event.head_commit.message, '[phase2-check]')) && 40 || 20 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -44,6 +44,12 @@ jobs:
       - name: 履歴の移動手段を変更し地図の絞り込みを復元
         if: github.ref == 'refs/heads/dev/phase1-map-20261226' && contains(github.event.head_commit.message, '[mode-check]')
         run: bash scripts/test-phase0-simulator.sh mode
+      - name: ファイルで端末内に書き出し・再選択して復元
+        if: github.ref == 'refs/heads/dev/phase1-map-20261226' && contains(github.event.head_commit.message, '[file-check]')
+        run: bash scripts/test-phase0-simulator.sh files
+      - name: 移動手段とバックアップのPhase 2操作試験
+        if: github.ref == 'refs/heads/dev/phase1-map-20261226' && contains(github.event.head_commit.message, '[phase2-check]')
+        run: bash scripts/test-phase0-simulator.sh phase2
       - name: 画面操作テスト成功後に実機向け未署名IPAを生成
         if: github.ref == 'refs/heads/dev/phase1-map-20261226' && !inputs.ipa && contains(github.event.head_commit.message, '[phase-check]')
         run: bash scripts/package-unsigned.sh
