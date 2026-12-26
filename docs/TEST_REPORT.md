@@ -118,3 +118,7 @@ A02の[Mac CI](https://github.com/KonjoMitsuki/map/actions/runs/51883016442)で�
 A04の[Mac CI](https://github.com/KonjoMitsuki/map/actions/runs/51883646464)は成功。地理院タイルの再試行・白地図への退避後に届く古い失敗を区別するテストを追加し、Linux / Swift 6.2.3で22件合格、失敗0件。マーカーの手描き保存と再起動、手動移動後のピン位置復元を対象にUI試験を追加。実機・本番通信を用いた障害再現は別の試験。
 
 - [地図・編集の初回まとめ試験](https://github.com/KonjoMitsuki/map/actions/runs/51884572675)：共通22件とシミュレータビルド成功。UIはマーカーの描画・切替・再起動とPhase 0の3件が成功、ピンのパン後の位置変化だけ0 ptで失敗（4/5）。その後20分上限に達し、未署名IPAは生成されず。1本指パンと2本指拡大の確定処理を分け、画面更新の待機を付けて同じ判定値で再試験。通常CIの20分は据え置き、節目UI試験のみ最大40分。
+
+### Phase 1 節目（継続中）
+
+[再試験 51887038832](https://github.com/KonjoMitsuki/map/actions/runs/51887038832)は共通22件・アプリのシミュレータ向けビルド成功。UI 4/5：マーカーとPhase 0の3件が成功。パン後の画面上のピン移動の待機がタイムアウトした（`XCTWaiterResult(rawValue: 2)`、期待値1）。再起動後の位置テストに進めず、この版のIPAは未生成。入力・描画位置・アクセシビリティ座標を切り分ける。実機・Googleは[実機受入表](PHASE_ACCEPTANCE.md)参照。
