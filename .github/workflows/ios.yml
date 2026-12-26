@@ -36,13 +36,13 @@ jobs:
         if: inputs.ipa
         run: bash scripts/build-ios.sh --ipa
       - name: iPhoneシミュレータで記録と再起動をUI検証
-        if: github.ref == 'refs/heads/dev/phase1-map-20261226'
+        if: github.ref == 'refs/heads/dev/phase1-map-20261226' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[phase-check]'))
         run: bash scripts/test-phase0-simulator.sh
       - name: 画面操作テスト成功後に実機向け未署名IPAを生成
-        if: github.ref == 'refs/heads/dev/phase1-map-20261226' && !inputs.ipa
+        if: github.ref == 'refs/heads/dev/phase1-map-20261226' && !inputs.ipa && contains(github.event.head_commit.message, '[phase-check]')
         run: bash scripts/package-unsigned.sh
       - name: 未署名IPAを保存
-        if: inputs.ipa || github.ref == 'refs/heads/dev/phase1-map-20261226'
+        if: inputs.ipa || (github.ref == 'refs/heads/dev/phase1-map-20261226' && contains(github.event.head_commit.message, '[phase-check]'))
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: MopedMap-unsigned

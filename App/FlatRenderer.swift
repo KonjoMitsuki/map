@@ -71,8 +71,8 @@ struct FlatRenderer: View {
             }
             for line in overlays.history { draw(line.points, color: .teal.opacity(0.8), width: 4) }
             for line in overlays.live { draw(line.points, color: .indigo, width: 5) }
-            for mark in overlays.strokes { draw(mark.points, color: mark.ink.color, width: mark.width) }
-            draw(map.draft, color: .orange, width: 4)
+            for mark in overlays.strokes { draw(mark.points, color: mark.ink.color.opacity(mark.tool?.opacity ?? 1), width: mark.width) }
+            draw(map.drawingTool.displayPoints(map.draft), color: Color.orange.opacity(map.drawingTool.opacity), width: map.drawingTool.defaultWidth)
         }
         .allowsHitTesting(false)
     }

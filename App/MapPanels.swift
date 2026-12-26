@@ -159,7 +159,7 @@ struct MarkEditor: View {
                 }
                 if failed { Text("保存内容を変更できません。").foregroundStyle(.red) }
             }
-            .navigationTitle(mark.isPin ? "地点メモ" : "手書きの線")
+            .navigationTitle(mark.isPin ? "地点メモ" : (mark.tool?.title ?? "手書きの線"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("キャンセル") { dismiss() } }

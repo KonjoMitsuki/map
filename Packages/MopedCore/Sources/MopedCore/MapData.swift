@@ -11,6 +11,30 @@ public struct Mark: Identifiable, Codable, Equatable, Sendable {
     public enum Kind: String, Codable, CaseIterable, Sendable { case note, caution, prohibited }
     public enum Ink: String, Codable, CaseIterable, Sendable { case blue, orange, red, purple }
 
+    public enum Tool: String, Codable, CaseIterable, Sendable {
+        case pen, outline, highlighter
+
+        public var defaultWidth: Double { self == .highlighter ? 10 : 4 }
+        public var opacity: Double { self == .highlighter ? 0.5 : 1 }
+        public func displayPoints(_ points: [GeoPoint]) -> [GeoPoint] {
+            guard self == .outline, points.count >= 3, let first = points.first, first != points.last else { return points }
+            return points + [first]
+        }
+
+        public func accepts(_ points: [GeoPoint]) -> Bool {
+            guard let a = points.first, let b = points.first(where: { $0 != a }),
+                  points.allSatisfy(\.isValid) else { return false }
+            guard self == .outline else { return true }
+            // 1本の直線や重なった点を囲みとして保存しない。
+            return points.contains { p in
+                abs((b.longitude - a.longitude) * (p.latitude - a.latitude) -
+                    (b.latitude - a.latitude) * (p.longitude - a.longitude)) > 1e-14
+            }
+        }
+    }
+
+    // v1の既存メモ・バックアップにはtoolがなく、従来どおりの点・線として扱う。
+    public var tool: Tool?
     public let id: UUID
     public let points: [GeoPoint]
     public let createdAt: Date
@@ -28,9 +52,19 @@ public struct Mark: Identifiable, Codable, Equatable, Sendable {
         self.title = title
     }
 
+    public static func drawing(tool: Tool, points: [GeoPoint], title: String) -> Mark? {
+        guard tool.accepts(points) else { return nil }
+        var result = Mark(points: tool.displayPoints(points), title: title)
+        result.tool = tool
+        result.width = tool.defaultWidth
+        result.ink = tool == .highlighter ? .orange : .blue
+        return result
+    }
+
     public var isPin: Bool { points.count == 1 }
     public var isValid: Bool {
         !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && (tool?.accepts(points) ?? true) && (tool != .outline || points.first == points.last)
             && !points.isEmpty && points.allSatisfy(\.isValid) && (1...16).contains(width)
     }
 }

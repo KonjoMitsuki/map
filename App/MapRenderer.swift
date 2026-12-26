@@ -51,11 +51,11 @@ private struct AppleRenderer: View {
                 }
                 ForEach(overlays.strokes) { mark in
                     MapPolyline(coordinates: mark.points.map(\.coordinate))
-                        .stroke(mark.ink.color, lineWidth: mark.width)
+                        .stroke(mark.ink.color.opacity(mark.tool?.opacity ?? 1), lineWidth: mark.width)
                 }
                 if map.draft.count > 1 {
-                    MapPolyline(coordinates: map.draft.map(\.coordinate))
-                        .stroke(Color.orange, lineWidth: 4)
+                    MapPolyline(coordinates: map.drawingTool.displayPoints(map.draft).map(\.coordinate))
+                        .stroke(Color.orange.opacity(map.drawingTool.opacity), lineWidth: map.drawingTool.defaultWidth)
                 }
                 ForEach(overlays.pins) { pin in
                     Annotation(pin.title, coordinate: pin.points[0].coordinate) {

@@ -200,16 +200,19 @@ struct MapScreen: View {
                 TripStatus(trip: trip, failed: recorder.storageFailed)
             }
             if map.drawing || pinning {
-                Text(pinning ? "地図を動かして中央の印を合わせます" : "指で線を描きます。描き直すと前の線を消します")
+                Text(pinning ? "地図を動かして中央の印を合わせます" : (map.drawingTool == .outline ? "囲みたい範囲を指でなぞります" : "指で線を描きます。描き直すと前の線を消します"))
                     .font(.footnote)
                 HStack {
                     Button("キャンセル", action: cancelEditing)
                     Spacer()
-                    Button(pinning ? "ここにピンを置く" : "線を保存") {
-                        let points = pinning ? [map.viewport.center] : map.draft
-                        panel = .mark(Mark(points: points, title: pinning ? "" : "手書き"))
+                    Button(pinning ? "ここにピンを置く" : "\(map.drawingTool.title)を保存") {
+                        if pinning {
+                            panel = .mark(Mark(points: [map.viewport.center], title: ""))
+                        } else if let mark = Mark.drawing(tool: map.drawingTool, points: map.draft, title: map.drawingTool.title) {
+                            panel = .mark(mark)
+                        }
                     }
-                    .disabled(map.drawing && map.draft.count < 2)
+                    .disabled(map.drawing && !map.drawingTool.accepts(map.draft))
                     .buttonStyle(.borderedProminent)
                 }
             } else {
@@ -219,9 +222,13 @@ struct MapScreen: View {
                             recorder.stopFollowing()
                             pinning = true
                         }
-                        Button("線を描く", systemImage: "pencil.tip") {
-                            recorder.stopFollowing()
-                            map.drawing = true
+                        ForEach(Mark.Tool.allCases, id: \.self) { tool in
+                            Button("\(tool.title)を描く", systemImage: tool.icon) {
+                                recorder.stopFollowing()
+                                map.drawingTool = tool
+                                map.draft = []
+                                map.drawing = true
+                            }
                         }
                     } label: {
                         Image(systemName: "pencil.tip.crop.circle").font(.title2).frame(width: 44, height: 44)

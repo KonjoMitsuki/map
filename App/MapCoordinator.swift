@@ -40,6 +40,15 @@ extension Mark.Ink {
     }
 }
 
+extension Mark.Tool {
+    var title: String {
+        switch self { case .pen: "線"; case .outline: "囲み"; case .highlighter: "マーカー" }
+    }
+    var icon: String {
+        switch self { case .pen: "pencil.tip"; case .outline: "lasso"; case .highlighter: "highlighter" }
+    }
+}
+
 extension Mark.Kind {
     var name: String {
         switch self {
@@ -84,6 +93,7 @@ final class MapCoordinator: ObservableObject {
     @Published var viewport = Viewport(center: GeoPoint(35.6812, 139.7671), widthDegrees: 0.025)
     @Published private(set) var cameraRequest = UUID()
     @Published var drawing = false
+    @Published var drawingTool = Mark.Tool.pen
     @Published var draft: [GeoPoint] = []
     @Published var tileFailed = false
     @Published private(set) var offline = false
