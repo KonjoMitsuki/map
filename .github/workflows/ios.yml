@@ -24,7 +24,7 @@ concurrency:
 jobs:
   build:
     runs-on: ${{ github.ref == 'refs/heads/dev/phase1-map-20261226' && 'macos-26-intel' || 'macos-26' }}
-    timeout-minutes: ${{ contains(github.event.head_commit.message, '[phase-check]') && 40 || 20 }}
+    timeout-minutes: ${{ (contains(github.event.head_commit.message, '[phase-check]') || contains(github.event.head_commit.message, '[pan-check]')) && 40 || 20 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,6 +38,9 @@ jobs:
       - name: iPhoneシミュレータで記録と再起動をUI検証
         if: github.ref == 'refs/heads/dev/phase1-map-20261226' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[phase-check]'))
         run: bash scripts/test-phase0-simulator.sh
+      - name: 白地図のピン描画・パン・再起動だけを切り分け
+        if: github.ref == 'refs/heads/dev/phase1-map-20261226' && contains(github.event.head_commit.message, '[pan-check]')
+        run: bash scripts/test-phase0-simulator.sh pan
       - name: 画面操作テスト成功後に実機向け未署名IPAを生成
         if: github.ref == 'refs/heads/dev/phase1-map-20261226' && !inputs.ipa && contains(github.event.head_commit.message, '[phase-check]')
         run: bash scripts/package-unsigned.sh

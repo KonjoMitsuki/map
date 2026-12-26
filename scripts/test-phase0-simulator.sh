@@ -14,7 +14,9 @@ xcrun simctl bootstatus "$id" -b
 xcrun simctl install "$id" "$app"
 xcrun simctl privacy "$id" grant location org.example.MopedMap
 xcrun simctl location "$id" set 0,0
+test_scope=MopedMapUITests
+if [[ ${1:-} == pan ]]; then test_scope=MopedMapUITests/PhaseOneTests/testM03M06ManualPanRestoresPinScreenPositionAfterRelaunch; fi
 xcodebuild -project MopedMap.xcodeproj -scheme MopedMap -derivedDataPath "$derived" \
     -configuration Debug -destination "platform=iOS Simulator,id=$id" \
-    -parallel-testing-enabled NO -only-testing:MopedMapUITests \
+    -parallel-testing-enabled NO "-only-testing:$test_scope" \
     -resultBundlePath "$PWD/build/phase0.xcresult" CODE_SIGNING_ALLOWED=NO test
