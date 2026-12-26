@@ -74,6 +74,7 @@ struct FlatRenderer: View {
                 context.stroke(path, with: .color(color),
                                style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
             }
+            if map.settings.background == .blank { draw(overlays.approvedRoute,color:.blue,width:6) }
             for line in overlays.history { draw(line.points, color: .teal.opacity(0.8), width: 4) }
             for line in overlays.live { draw(line.points, color: .indigo, width: 5) }
             for mark in overlays.strokes { draw(mark.points, color: mark.ink.color.opacity(mark.tool?.opacity ?? 1), width: mark.width) }

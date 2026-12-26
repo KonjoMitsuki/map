@@ -81,6 +81,14 @@ struct MapScreen: View {
             recorder.sceneChanged(value)
             if value == .background && console.active { console.stop("バックグラウンドになったため、案内を終了しました。走行記録は別に継続します。"); map.clearNavigationPreparation() }
         }
+        .task(id: console.active) {
+            guard console.active, !console.demo else {return}
+            while !Task.isCancelled {
+                try? await Task.sleep(for:.seconds(2))
+                if Task.isCancelled {return}
+                console.checkFreshness()
+            }
+        }
         .onChange(of: library.marks) { _, marks in console.checkMarks(marks) }
         .onChange(of: console.active) { _, active in
             if !active, case .guiding = map.navigation.state {map.clearNavigationPreparation()}
@@ -112,7 +120,8 @@ struct MapScreen: View {
     }
 
     private var overlays: Overlays {
-        Overlays(history: map.settings.tracks ? library.lines : [],
+        Overlays(approvedRoute: !console.demo && map.settings.background == .blank ? console.session?.course.shape ?? [] : [],
+                 history: map.settings.tracks ? library.lines : [],
                  live: map.settings.tracks ? recorder.liveLines : [],
                  marks: library.marks.filter(map.isVisible),
                  current: recorder.current?.point,

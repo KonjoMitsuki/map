@@ -4,6 +4,7 @@ import SwiftUI
 
 /// 地図へ渡すデータに測位の開始・停止や保存の責務を持たせない。
 struct Overlays {
+    let approvedRoute:[GeoPoint]
     let history: [TrackLine]
     let live: [TrackLine]
     let marks: [Mark]

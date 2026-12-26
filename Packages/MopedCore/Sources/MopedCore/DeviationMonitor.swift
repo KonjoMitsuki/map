@@ -38,6 +38,7 @@ public struct DeviationMonitor: Sendable {
         }
         return best
     }
+    public mutating func suspendEvidence() { consecutive=0 }
     /// Returns one request ID, not an order to contact any service.
     public mutating func observe(_ fix: Fix, now: Date) -> UUID? {
         guard state == .guiding else { return nil }

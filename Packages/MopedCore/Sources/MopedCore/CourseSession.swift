@@ -12,10 +12,19 @@ public struct CourseSession:Sendable {
     public var voice=false
     public private(set) var index=0
     private var fraction=0.0,lastTime:Date?,progress:GuidanceProgress,monitor:DeviationMonitor
+    private struct PhysicalSegment:Sendable {
+        let from,to:Int,a,b:GeoPoint,minLatitude,maxLatitude:Double
+    }
+    private let segments:[PhysicalSegment]
     private let pack:LocalRoadPack,end:Int,excluded:Set<Int>
     public init(pack:LocalRoadPack,from:Int,to:Int,at now:Date,excluding:Set<Int>=[]) throws {
         self.pack=pack;end=to;excluded=excluding
         let route=try LocalCourse.make(pack:pack,from:from,to:to,at:now,excluded:excluding)
+        let coords=Dictionary(uniqueKeysWithValues:pack.nodes.map{($0.id,$0.point)})
+        segments=pack.edges.map{ e in
+            let a=coords[e.from]!,b=coords[e.to]!
+            return PhysicalSegment(from:e.from,to:e.to,a:a,b:b,minLatitude:min(a.latitude,b.latitude),maxLatitude:max(a.latitude,b.latitude))
+        }.sorted{$0.minLatitude<$1.minLatitude}
         course=route;progress=try GuidanceProgress(legs:route.legs)
         monitor=DeviationMonitor(shape:route.shape,policy:.init(meters:25,maxAccuracy:20,consecutive:3,maxGap:15,maxAge:10)!)!
     }
@@ -24,7 +33,7 @@ public struct CourseSession:Sendable {
         guard outcome != .stopped,outcome != .arrived else{return}
         guard now<course.validThrough else{outcome = .stopped;display=nil;return}
         guard fix.isValid, fix.accuracy<=20,(0...10).contains(now.timeIntervalSince(fix.time)),
-              lastTime.map({fix.time>$0}) ?? true else{outcome = .waiting;display=nil;return}
+              lastTime.map({fix.time>$0}) ?? true else{monitor.suspendEvidence();outcome = .waiting;display=nil;return}
         lastTime=fix.time
         if let id=monitor.observe(fix,now:now) {
             guard let node=LocalCourse.node(near:fix.point,in:pack,accuracy:fix.accuracy),
@@ -50,6 +59,23 @@ public struct CourseSession:Sendable {
             guard fix.point.meters(to:course.shape[index+1])<=max(5,fix.accuracy),
                   let current=possible.first(where:{$0.i==index}) else{display=nil;outcome = .waiting;return}
             selected=current
+        }
+        // The matched path is not the only road on the ground. Nearby parallel,
+        // prohibited and unclassified roads can explain the same GPS fix.
+        let target=course.edges[selected.i], band=min(25,8+fix.accuracy)/110000
+        let ends=Set([target.from,target.to])
+        for other in segments {
+            if other.minLatitude>fix.point.latitude+band {break}
+            if other.maxLatitude<fix.point.latitude-band {continue}
+            let physical=Set([other.from,other.to])
+            if physical==ends {continue}
+            // The actual shared junction is not a second carriageway.
+            if ends.contains(other.from) && fix.point.meters(to:other.a)<=max(5,fix.accuracy) {continue}
+            if ends.contains(other.to) && fix.point.meters(to:other.b)<=max(5,fix.accuracy) {continue}
+            guard let alternative=RoadMatch.project(fix.point,from:other.a,to:other.b,id:0) else{continue}
+            if alternative.offsetMeters<=selected.hit.offsetMeters+max(2,fix.accuracy) {
+                display=nil;outcome = .waiting;return
+            }
         }
         var f=selected.i==index ? max(fraction,selected.hit.fraction):selected.hit.fraction
         if selected.i==course.edges.count-1 && fix.point.meters(to:course.shape.last!)<=max(3,min(6,fix.accuracy)) {f=1}

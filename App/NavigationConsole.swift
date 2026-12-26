@@ -16,6 +16,7 @@ final class CourseConsole: ObservableObject {
     private static let vetted:Set<String>=[]
     private var fixtureDate=Date()
     private var fixtureStep=0
+    private var lastLive:Date?
     private var request=UUID()
     private var marksAtStart:[Mark]=[]
     var active:Bool {session != nil}
@@ -61,7 +62,7 @@ final class CourseConsole: ObservableObject {
         do {
             let s=try CourseSession(pack:pack,from:from,to:to,at:.now,excluding:exclusions.blockedEdges)
             guard map.beginGuidance(on:[.blank]) else{return}
-            marksAtStart=marks.filter{$0.kind == .prohibited};demo=false;session=s;session?.voice=voice;status="現在地の照合を待っています。"
+            lastLive = .now;marksAtStart=marks.filter{$0.kind == .prohibited};demo=false;session=s;session?.voice=voice;status="現在地の照合を待っています。"
         } catch {status="指定した範囲と向きで、規制を確認できた経路がありません。"}
     }
     func checkMarks(_ marks:[Mark]) {
@@ -71,7 +72,12 @@ final class CourseConsole: ObservableObject {
     func live(_ fix:Fix?) {
         guard active,!demo else{return}
         guard let fix else{stop("現在地が使えないため案内を停止しました。");return}
+        if fix.isValid,fix.accuracy<=20,(0...10).contains(Date().timeIntervalSince(fix.time)) {lastLive=fix.time}
         feed(fix,now:.now)
+    }
+    func checkFreshness() {
+        guard active,!demo,let stamp=lastLive else{return}
+        if Date().timeIntervalSince(stamp)>10 {stop("有効な現在地を10秒以上確認できず、案内を停止しました。")}
     }
     private func sample(_ p:GeoPoint) {fixtureDate=fixtureDate.addingTimeInterval(1);feed(Fix(time:fixtureDate,point:p,accuracy:3),now:fixtureDate)}
     func next() {
@@ -79,7 +85,7 @@ final class CourseConsole: ObservableObject {
         // Synthesize positions on the ACTUAL replacement route, not scripted UI strings.
         let i=s.index,a=s.course.shape[i],b=s.course.shape[i+1]
         if s.guidancePoint==b && i+2<s.course.shape.count {
-            let next=s.course.shape[i+2];sample(GeoPoint((b.latitude+next.latitude)/2,(b.longitude+next.longitude)/2))
+            let next=s.course.shape[i+2];sample(GeoPoint(b.latitude+0.65*(next.latitude-b.latitude),b.longitude+0.65*(next.longitude-b.longitude)))
         } else if fixtureStep%2==0 && s.guidancePoint != b {
             sample(GeoPoint((a.latitude+b.latitude)/2,(a.longitude+b.longitude)/2))
         } else {sample(b)}
