@@ -38,6 +38,7 @@ struct LibrarySheet: View {
                             focus(fix.point)
                             dismiss()
                         }
+                        .accessibilityIdentifier("history.trip")
                         .swipeActions {
                             Button("削除", role: .destructive) {
                                 deleting = trip

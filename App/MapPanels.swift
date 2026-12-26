@@ -22,6 +22,7 @@ struct LayerSheet: View {
                                 }
                             }
                         }
+                        .accessibilityIdentifier("background." + source.rawValue)
                     }
                 } header: {
                     Text("背景地図")

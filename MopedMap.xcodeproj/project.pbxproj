@@ -12,6 +12,7 @@
 /* Begin PBXFileReference section */
 		100000000000000000000003 /* MopedMap.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MopedMap.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		100000000000000000000004 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Config/Info.plist; sourceTree = "<group>"; };
+200000000000000000000001 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MopedMapUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -20,6 +21,7 @@
 			path = App;
 			sourceTree = "<group>";
 		};
+200000000000000000000002 = { isa = PBXFileSystemSynchronizedRootGroup; path = UITests; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -36,6 +38,7 @@
 			isa = PBXGroup;
 			children = (
 				100000000000000000000005 /* App */,
+                200000000000000000000002 /* UITests */,
 				100000000000000000000004 /* Info.plist */,
 				100000000000000000000008 /* Products */,
 			);
@@ -43,7 +46,7 @@
 		};
 		100000000000000000000008 /* Products */ = {
 			isa = PBXGroup;
-			children = (100000000000000000000003 /* MopedMap.app */,);
+			children = (100000000000000000000003 /* MopedMap.app */, 200000000000000000000001,);
 			name = Products;
 			sourceTree = "<group>";
 		};
@@ -67,7 +70,16 @@
 			productReference = 100000000000000000000003 /* MopedMap.app */;
 			productType = "com.apple.product-type.application";
 		};
+200000000000000000000004 = {isa = PBXNativeTarget; buildConfigurationList = 200000000000000000000005; buildPhases = (200000000000000000000003,); buildRules = (); dependencies = (200000000000000000000006,); fileSystemSynchronizedGroups = (200000000000000000000002,); name = MopedMapUITests; productName = MopedMapUITests; productReference = 200000000000000000000001; productType = "com.apple.product-type.bundle.ui-testing"; };
 /* End PBXNativeTarget section */
+
+
+/* Begin PBXTargetDependency section */
+200000000000000000000006 = {isa = PBXTargetDependency; target = 100000000000000000000009; targetProxy = 200000000000000000000007; };
+/* End PBXTargetDependency section */
+/* Begin PBXContainerItemProxy section */
+200000000000000000000007 = {isa = PBXContainerItemProxy; containerPortal = 10000000000000000000000D; proxyType = 1; remoteGlobalIDString = 100000000000000000000009; remoteInfo = MopedMap; };
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXProject section */
 		10000000000000000000000D /* Project object */ = {
@@ -93,7 +105,7 @@
 			productRefGroup = 100000000000000000000008 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
-			targets = (100000000000000000000009 /* MopedMap */,);
+			targets = (100000000000000000000009 /* MopedMap */, 200000000000000000000004,);
 		};
 /* End PBXProject section */
 
@@ -113,6 +125,7 @@
 			files = ();
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+200000000000000000000003 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
@@ -177,6 +190,8 @@
 			};
 			name = Release;
 		};
+200000000000000000000008 = {isa = XCBuildConfiguration; buildSettings = { GENERATE_INFOPLIST_FILE = YES; PRODUCT_BUNDLE_IDENTIFIER = org.example.MopedMap.UITests; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = 1; TEST_TARGET_NAME = MopedMap; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; }; name = Debug; };
+200000000000000000000009 = {isa = XCBuildConfiguration; buildSettings = { GENERATE_INFOPLIST_FILE = YES; PRODUCT_BUNDLE_IDENTIFIER = org.example.MopedMap.UITests; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = 1; TEST_TARGET_NAME = MopedMap; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; }; name = Release; };
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -192,6 +207,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+200000000000000000000005 = {isa = XCConfigurationList; buildConfigurations = (200000000000000000000008,200000000000000000000009,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */

@@ -80,3 +80,12 @@ xcodebuild -project MopedMap.xcodeproj -scheme MopedMap \
 4. Personal Teamはプロファイルの有効期間が発行から7日、登録できるApp IDが10個、デバイスが3台、1台にインストールできるアプリが3本です。期限前後の再ビルド・再導入とデータの保持を確認します。
 
 実機試験は [TEST_REPORT.md](TEST_REPORT.md) の手順に沿って進めます。端末の位置履歴や個人識別子は試験報告に貼り付けないでください。
+
+## Phase 0の画面操作テスト
+
+使い捨てのmacOS CI上で `bash scripts/build-ios.sh` の後に
+`bash scripts/test-phase0-simulator.sh` を実行する。iPhoneシミュレータ1台を起動し、
+位置情報許可と合成位置だけを設定して、記録開始→一時停止→再開→保存→再起動、
+記録中の強制終了からの中断表示、白地図選択の再起動後の復元をUIで確認する。
+個人端末・実座標・署名・外部テストサービスは使わない。
+この試験だけで実機のロック中受信や署名更新後の保持が確認できたとはしない。

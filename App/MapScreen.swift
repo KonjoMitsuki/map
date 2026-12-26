@@ -114,6 +114,7 @@ struct MapScreen: View {
                     .font(.headline).lineLimit(1).minimumScaleFactor(0.75)
                     .frame(minHeight: 44)
             }
+            .accessibilityIdentifier("map.layers")
             Spacer(minLength: 0)
             if map.settings.background.canSearchApple {
                 icon("地点を検索", "magnifyingglass") { panel = .search }
