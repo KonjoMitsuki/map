@@ -1,0 +1,57 @@
+{
+  "format": 1,
+  "id": "inspection-only",
+  "revision": "example-1",
+  "title": "読み込み練習・架空の一本橋",
+  "synthetic": true,
+  "sources": [
+    {
+      "role": "roads",
+      "name": "架空のデータ",
+      "revision": "example-1",
+      "attribution": "MopedMap synthetic example",
+      "license": "Project test fixture",
+      "url": "https://example.invalid/fixture",
+      "validFrom": "2020-01-01T00:00:00Z",
+      "validUntil": "2099-01-01T00:00:00Z"
+    },
+    {
+      "role": "restrictions",
+      "name": "架空のデータ",
+      "revision": "example-1",
+      "attribution": "MopedMap synthetic example",
+      "license": "Project test fixture",
+      "url": "https://example.invalid/fixture",
+      "validFrom": "2020-01-01T00:00:00Z",
+      "validUntil": "2099-01-01T00:00:00Z"
+    }
+  ],
+  "nodes": [
+    {
+      "id": 1,
+      "point": {
+        "latitude": 0,
+        "longitude": 0
+      }
+    },
+    {
+      "id": 2,
+      "point": {
+        "latitude": 0,
+        "longitude": 0.001
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": 10,
+      "from": 1,
+      "to": 2,
+      "seconds": 20,
+      "category": "ordinary",
+      "access": "permitted",
+      "regulationRevision": "example-1"
+    }
+  ],
+  "turns": []
+}
