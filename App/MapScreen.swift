@@ -20,6 +20,7 @@ struct MapScreen: View {
     @Environment(\.openURL) private var openURL
     @StateObject private var recorder: LocationRecorder
     @StateObject private var library: Library
+    @StateObject private var console = CourseConsole()
     @StateObject private var map = MapCoordinator()
     @State private var panel: Panel?
     @State private var pinning = false
@@ -55,7 +56,7 @@ struct MapScreen: View {
         .sheet(item: $panel) { sheet in
             switch sheet {
             case .endpoints:
-                RouteEndpointSheet(map: map, recorder: recorder, library: library)
+                RouteEndpointSheet(console: console, map: map, recorder: recorder, library: library)
             case .layers:
                 LayerSheet(map: map, library: library)
                     .presentationDetents([.medium, .large])
@@ -76,8 +77,20 @@ struct MapScreen: View {
                 }
             }
         }
-        .onChange(of: phase, initial: true) { _, value in recorder.sceneChanged(value) }
+        .onChange(of: phase, initial: true) { _, value in
+            recorder.sceneChanged(value)
+            if value == .background && console.active { console.stop("バックグラウンドになったため、案内を終了しました。走行記録は別に継続します。"); map.clearNavigationPreparation() }
+        }
+        .onChange(of: library.marks) { _, marks in console.checkMarks(marks) }
+        .onChange(of: console.active) { _, active in
+            if !active, case .guiding = map.navigation.state {map.clearNavigationPreparation()}
+        }
+        .onChange(of: map.navigation.state) { _, state in
+            if case .guiding = state {return}
+            if console.active {console.stop("背景地図を変更したため案内を終了しました。")}
+        }
         .onChange(of: recorder.current) { _, fix in
+            console.live(fix)
             if recorder.following, let fix { map.center(on: fix.point) }
         }
         .onChange(of: recorder.following) { _, following in
@@ -141,6 +154,7 @@ struct MapScreen: View {
     }
 
     @ViewBuilder private var notices: some View {
+        if console.active {notice(console.demo ? "架空コースの練習中" : "端末内で案内中", action:"経路を開く"){panel = .endpoints}}
         if map.bookmarkWriteFailed {
             warning("地図の表示範囲を保存できません。走行記録の保存とは別です。")
         }

@@ -3,6 +3,7 @@ import SwiftUI
 
 /// 地点を組み合わせても道路網のない状態で候補・音声・予想時間を生成しない。
 struct RouteEndpointSheet: View {
+    @ObservedObject var console: CourseConsole
     @ObservedObject var map: MapCoordinator
     @ObservedObject var recorder: LocationRecorder
     @ObservedObject var library: Library
@@ -10,6 +11,7 @@ struct RouteEndpointSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section { NavigationLink("端末内ナビ") { NavigationConsole(console:console,map:map,recorder:recorder,library:library) } }
                 Section("出発地") {
                     Text(map.endpoints.origin?.name ?? "未選択")
                     TimelineView(.periodic(from: .now, by: 5)) { context in

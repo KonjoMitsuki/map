@@ -129,6 +129,7 @@ final class MapCoordinator: ObservableObject {
     @Published private(set) var offline = false
 
     @Published private(set) var navigation = NavigationMapGate()
+    func beginGuidance(on allowed:Set<BackgroundMap>) -> Bool { navigation.begin(on:settings.background,allowed:allowed) }
     func clearNavigationPreparation() { navigation.end() }
     func chooseBackground(_ target: BackgroundMap) {
         if let allowed = navigation.request(target) { settings.background = allowed }
