@@ -135,6 +135,9 @@ struct MapScreen: View {
     }
 
     @ViewBuilder private var notices: some View {
+        if map.bookmarkWriteFailed {
+            warning("地図の表示範囲を保存できません。走行記録の保存とは別です。")
+        }
         if let message = library.message {
             notice(message, action: "閉じる") { library.message = nil }
         }

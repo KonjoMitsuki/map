@@ -53,9 +53,9 @@ struct FlatRenderer: View {
         return pan.simultaneously(with: pinch).onChanged { _ in
             overlays.moved()
         }.onEnded { value in
-            map.viewport = Projection(viewport: map.viewport, size: size,
+            map.didMove(to: Projection(viewport: map.viewport, size: size,
                                       drag: value.first?.translation ?? .zero,
-                                      scale: Double(value.second?.magnification ?? 1)).viewport
+                                      scale: Double(value.second?.magnification ?? 1)).viewport, byUser: true)
         }
     }
 

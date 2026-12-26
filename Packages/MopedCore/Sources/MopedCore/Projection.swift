@@ -3,7 +3,7 @@ import Foundation
 import CoreGraphics
 #endif
 
-public struct Viewport: Equatable, Sendable {
+public struct Viewport: Codable, Equatable, Sendable {
     public var center: GeoPoint
     public var widthDegrees: Double
 

@@ -103,13 +103,20 @@ final class MapCoordinator: ObservableObject {
     private var search: MKLocalSearch?
     private let network = NWPathMonitor()
 
+    private let bookmark: ViewportBookmark?
+    @Published private(set) var bookmarkWriteFailed = false
+
+    // StartupViewが作成したバックアップ対象外のアプリ専用フォルダを使う。
     init() {
+        bookmark = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)
+            .first.map { ViewportBookmark(url: $0.appendingPathComponent("MopedMap/viewport.json")) }
         if let data = UserDefaults.standard.data(forKey: "mapSettings"),
            let saved = try? JSONDecoder().decode(MapSettings.self, from: data) {
             settings = saved
         } else {
             settings = MapSettings()
         }
+        if let saved = bookmark?.read() { viewport = saved }
         network.pathUpdateHandler = { [weak self] path in
             let disconnected = path.status != .satisfied
             Task { @MainActor in self?.offline = disconnected }
@@ -122,6 +129,17 @@ final class MapCoordinator: ObservableObject {
     func center(on point: GeoPoint, width: Double? = nil) {
         viewport = Viewport(center: point, widthDegrees: width ?? viewport.widthDegrees)
         cameraRequest = UUID()
+    }
+
+    func didMove(to newViewport: Viewport, byUser: Bool) {
+        viewport = newViewport
+        // 自動追従・検索結果の選択・初回描画では外部地点や現在地を永続化しない。
+        guard byUser else { return }
+        do {
+            guard let bookmark else { throw CocoaError(.fileNoSuchFile) }
+            try bookmark.write(newViewport)
+            bookmarkWriteFailed = false
+        } catch { bookmarkWriteFailed = true }
     }
 
     func cancelSearch() {

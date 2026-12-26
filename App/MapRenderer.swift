@@ -80,7 +80,8 @@ private struct AppleRenderer: View {
                 let c = context.camera.centerCoordinate
                 let width = context.region.span.longitudeDelta
                 guard CLLocationCoordinate2DIsValid(c), width.isFinite, width > 0 else { return }
-                map.viewport = Viewport(center: GeoPoint(c.latitude, c.longitude), widthDegrees: width)
+                map.didMove(to: Viewport(center: GeoPoint(c.latitude, c.longitude), widthDegrees: width),
+                            byUser: position.positionedByUser)
             }
             .onChange(of: map.cameraRequest) {
                 position = .region(map.viewport.region)
