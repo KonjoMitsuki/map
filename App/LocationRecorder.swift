@@ -5,7 +5,7 @@ import SwiftUI
 /// CLLocationManagerはメインスレッドで生成する。地図の交換で再生成しない。
 @MainActor
 final class LocationRecorder: NSObject, ObservableObject, @preconcurrency CLLocationManagerDelegate {
-    enum Request { case follow, record, resume }
+    enum Request { case follow, record, resume, navigation }
 
     @Published private(set) var trip: Trip?
     @Published private(set) var liveLines: [TrackLine] = []
@@ -23,6 +23,7 @@ final class LocationRecorder: NSObject, ObservableObject, @preconcurrency CLLoca
     private var pending: Request?
     private var foreground = false
     private var running = false
+    private var navigationConsumer = false
     private var write: Task<Void, Never>?
 
     init(journal: Journal) {
@@ -41,6 +42,7 @@ final class LocationRecorder: NSObject, ObservableObject, @preconcurrency CLLoca
             reconcileAuthorization()
         } else if phase == .background {
             foreground = false
+            navigationConsumer = false
             pending = nil
             updateSensor()
         }
@@ -58,6 +60,11 @@ final class LocationRecorder: NSObject, ObservableObject, @preconcurrency CLLoca
         } else {
             reconcileAuthorization()
         }
+    }
+
+    func stopNavigationLocation() {
+        if pending == .navigation {pending=nil}
+        navigationConsumer=false; updateSensor()
     }
 
     func stopFollowing() {
@@ -84,6 +91,8 @@ final class LocationRecorder: NSObject, ObservableObject, @preconcurrency CLLoca
             case .follow:
                 following = true
                 updateSensor()
+            case .navigation:
+                navigationConsumer=true; updateSensor()
             case .record, .resume:
                 transition(to: .recording)
             }
@@ -99,6 +108,7 @@ final class LocationRecorder: NSObject, ObservableObject, @preconcurrency CLLoca
 
     private func permissionLost() {
         needsSettings = true
+        navigationConsumer=false
         pending = nil
         current = nil
         following = false
@@ -112,7 +122,7 @@ final class LocationRecorder: NSObject, ObservableObject, @preconcurrency CLLoca
     private func updateSensor() {
         let allowed = manager.authorizationStatus == .authorizedAlways
             || manager.authorizationStatus == .authorizedWhenInUse
-        let shouldRun = allowed && !needsSettings && (recording || (foreground && following))
+        let shouldRun = allowed && !needsSettings && (recording || (foreground && (following || navigationConsumer)))
         if !shouldRun {
             if running { manager.stopUpdatingLocation() }
             running = false

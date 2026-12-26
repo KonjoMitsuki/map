@@ -91,6 +91,7 @@ struct MapScreen: View {
         }
         .onChange(of: library.marks) { _, marks in console.checkMarks(marks) }
         .onChange(of: console.active) { _, active in
+            if !active { recorder.stopNavigationLocation() }
             if !active, case .guiding = map.navigation.state {map.clearNavigationPreparation()}
         }
         .onChange(of: map.navigation.state) { _, state in

@@ -7,8 +7,11 @@ import UniformTypeIdentifiers
 @MainActor
 final class CourseConsole: ObservableObject {
     @Published private(set) var session: CourseSession?
-    @Published private(set) var pack: LocalRoadPack?, trusted=false, demo=false
-    @Published private(set) var report="", status=""
+    @Published private(set) var pack: LocalRoadPack?
+    @Published private(set) var trusted=false
+    @Published private(set) var demo=false
+    @Published private(set) var report=""
+    @Published private(set) var status=""
     @Published var voice=false { didSet { session?.voice=voice; if !voice { speaker.stopSpeaking(at:.immediate) } } }
     private let speaker=AVSpeechSynthesizer()
     // Entries must be added only AFTER source, area, original data, license and
@@ -148,7 +151,7 @@ struct NavigationConsole: View {
                     if let p=console.pack {Text(p.title);Text("交差点 \(p.nodes.count)・方向別区間 \(p.edges.count)")
                         ForEach(p.sources.indices,id:\.self){i in let s=p.sources[i];Text("\(s.attribution)（\(s.license)）\n\(s.revision) ／ 期限 \(s.validUntil.formatted(date:.numeric,time:.omitted))")}
                     }
-                    if console.trusted {Button("白地図で案内を開始"){console.beginLive(map:map,marks:library.marks);if console.active && !recorder.following {recorder.request(.follow)}}}
+                    if console.trusted {Button("白地図で案内を開始"){console.beginLive(map:map,marks:library.marks);if console.active {recorder.request(.navigation)}}}
                     else {Text("この版に検証済みの実道路パックは収録していません。")}
                 }
             }
