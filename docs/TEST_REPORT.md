@@ -128,3 +128,5 @@ A04の[Mac CI](https://github.com/KonjoMitsuki/map/actions/runs/51883646464)は�
 ### Phase 2 E04 移動手段の手動登録・累積表示
 
 Swift 6.2.3 Linuxで共通25件すべて合格。追加3件は、記録中の変更拒否・終了後の分類による測位点／集計不変、属性のない旧版JSONと分類済みJSONの復元／競合、期間と手段の積集合・個別履歴の選択を検査。SwiftUIの端末操作はPhase 2節目で別検証、実機は未確認。
+
+- [E04初回のiOS通し試験](https://github.com/KonjoMitsuki/map/actions/runs/51893604372)：Mac共通25件、iOSシミュレータ向けビルド、既存UI5件すべて成功。新規E04は履歴行のタップ後の移動手段コントロールに到達できず、全体5/6。IPAは生成されなかった。OS固有の展開領域に依存せず、明示的な詳細画面＋標準Pickerで再試験する。

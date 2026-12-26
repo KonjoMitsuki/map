@@ -19,12 +19,15 @@ final class PhaseTwoTests: XCTestCase {
         let latest = app.descendants(matching: .any)["history.trip"].firstMatch
         XCTAssertTrue(latest.waitForExistence(timeout: 10))
         latest.tap()
+        XCTAssertTrue(app.navigationBars["走行の詳細"].waitForExistence(timeout: 10))
         let menu = app.buttons["trip.travelMode"].firstMatch
         XCTAssertTrue(menu.waitForExistence(timeout: 10))
         menu.tap()
         app.buttons["自転車"].tap()
         let updated = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "自転車"), object: menu)
         XCTAssertEqual(XCTWaiter.wait(for: [updated], timeout: 10), .completed)
+        app.navigationBars["走行の詳細"].buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["記録とメモ"].waitForExistence(timeout: 10))
         app.buttons["閉じる"].tap()
 
         let layers = app.buttons["map.layers"]

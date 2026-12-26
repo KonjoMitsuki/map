@@ -16,6 +16,7 @@ xcrun simctl privacy "$id" grant location org.example.MopedMap
 xcrun simctl location "$id" set 0,0
 test_scope=MopedMapUITests
 if [[ ${1:-} == pan ]]; then test_scope=MopedMapUITests/PhaseOneTests/testM03M06ManualPanRestoresPinScreenPositionAfterRelaunch; fi
+if [[ ${1:-} == mode ]]; then test_scope=MopedMapUITests/PhaseTwoTests/testE04ClassifyFinishedTripAndRestoreLayerFilter; fi
 xcodebuild -project MopedMap.xcodeproj -scheme MopedMap -derivedDataPath "$derived" \
     -configuration Debug -destination "platform=iOS Simulator,id=$id" \
     -parallel-testing-enabled NO "-only-testing:$test_scope" \

@@ -31,15 +31,15 @@ struct LibrarySheet: View {
                         Text("終了した記録はここに表示されます。").foregroundStyle(.secondary)
                     }
                     ForEach(library.trips) { trip in
-                        TripRow(trip: trip, changeMode: { mode in
-                            try await library.journal.setTravelMode(mode, for: trip.id)
-                            await library.reload(settings: map.settings)
-                        }) {
-                            guard let fix = trip.lastUsable else { return }
-                            map.settings.tracks = true
-                            library.selectedTrip = trip.id
-                            focus(fix.point)
-                            dismiss()
+                        NavigationLink {
+                            TripDetail(id: trip.id, library: library, map: map) { point in
+                                map.settings.tracks = true
+                                library.selectedTrip = trip.id
+                                focus(point)
+                                dismiss()
+                            }
+                        } label: {
+                            TripSummary(trip: trip)
                         }
                         .accessibilityIdentifier("history.trip")
                         .swipeActions {
@@ -90,59 +90,70 @@ struct LibrarySheet: View {
     }
 }
 
-private struct TripRow: View {
+private struct TripSummary: View {
     let trip: Trip
-    let changeMode: (TravelMode) async throws -> Void
-    let show: () -> Void
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(trip.startedAt.formatted(date: .abbreviated, time: .shortened)).font(.headline)
+            HStack {
+                Text(String(format: "%.2f km", trip.distanceMeters / 1000))
+                if let mode = trip.travelMode { Text(mode.title) }
+                if trip.state == .interrupted { Text("中断").foregroundStyle(.red) }
+                if trip.gapCount > 0 { Text("欠測あり").foregroundStyle(.orange) }
+            }
+            .font(.subheadline)
+        }
+    }
+}
+
+private struct TripDetail: View {
+    let id: UUID
+    @ObservedObject var library: Library
+    @ObservedObject var map: MapCoordinator
+    let show: (GeoPoint) -> Void
     @State private var savingMode = false
     @State private var modeError = false
 
     var body: some View {
-        DisclosureGroup {
-            Menu {
-                ForEach(TravelMode.allCases, id: \.self) { mode in
-                    Button {
-                        guard !savingMode else { return }
-                        savingMode = true
-                        Task {
-                            defer { savingMode = false }
-                            do { try await changeMode(mode) } catch { modeError = true }
-                        }
-                    } label: {
-                        if mode == trip.effectiveTravelMode { Label(mode.title, systemImage: "checkmark") }
-                        else { Text(mode.title) }
+        Form {
+            if let trip = library.trips.first(where: { $0.id == id }) {
+                Section {
+                    Picker("移動手段", selection: Binding(get: { trip.effectiveTravelMode }, set: save)) {
+                        ForEach(TravelMode.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
+                    .pickerStyle(.menu)
+                    .accessibilityIdentifier("trip.travelMode")
+                    .disabled(savingMode)
                 }
-            } label: {
-                LabeledContent("移動手段", value: trip.effectiveTravelMode.title)
-            }
-            .accessibilityLabel("移動手段")
-            .accessibilityValue(trip.effectiveTravelMode.title)
-            .accessibilityIdentifier("trip.travelMode")
-            .disabled(savingMode)
-            .alert("移動手段を保存できません", isPresented: $modeError) { Button("閉じる") {} }
-            LabeledContent("経過時間", value: duration(trip.elapsed))
-            LabeledContent("移動時間", value: duration(trip.movingSeconds))
-            LabeledContent("移動時の平均", value: trip.averageKmh.map { String(format: "%.1f km/h", $0) } ?? "算出不可")
-            LabeledContent("有効点 / 除外点", value: "\(trip.usableCount) / \(trip.rejectedCount)")
-            LabeledContent("欠測区間", value: "\(trip.gapCount)")
-            LabeledContent("背景で受信した有効点", value: "\(trip.backgroundCount)")
-            if let last = trip.lastUsable {
-                LabeledContent("最終測位", value: last.time.formatted(date: .abbreviated, time: .standard))
-                Button("この経路を地図で見る", action: show)
-            } else {
-                Text("有効な測位点はありません。").foregroundStyle(.secondary)
-            }
-        } label: {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(trip.startedAt.formatted(date: .abbreviated, time: .shortened)).font(.headline)
-                HStack {
-                    Text(String(format: "%.2f km", trip.distanceMeters / 1000))
-                    if trip.state == .interrupted { Text("中断").foregroundStyle(.red) }
-                    if trip.gapCount > 0 { Text("欠測あり").foregroundStyle(.orange) }
+                Section {
+                    LabeledContent("開始", value: trip.startedAt.formatted(date: .abbreviated, time: .shortened))
+                    LabeledContent("距離", value: String(format: "%.2f km", trip.distanceMeters/1000))
+                    LabeledContent("経過時間", value: duration(trip.elapsed))
+                    LabeledContent("移動時間", value: duration(trip.movingSeconds))
+                    LabeledContent("移動時の平均", value: trip.averageKmh.map { String(format: "%.1f km/h", $0) } ?? "算出不可")
+                    LabeledContent("有効点 / 除外点", value: "\(trip.usableCount) / \(trip.rejectedCount)")
+                    LabeledContent("欠測区間", value: "\(trip.gapCount)")
+                    LabeledContent("背景で受信した有効点", value: "\(trip.backgroundCount)")
+                    if let last = trip.lastUsable {
+                        LabeledContent("最終測位", value: last.time.formatted(date: .abbreviated, time: .standard))
+                        Button("この経路を地図で見る") { show(last.point) }
+                    } else { Text("有効な測位点はありません。").foregroundStyle(.secondary) }
                 }
-                .font(.subheadline)
             }
+        }
+        .navigationTitle("走行の詳細")
+        .alert("移動手段を保存できません", isPresented: $modeError) { Button("閉じる") {} }
+    }
+
+    private func save(_ mode: TravelMode) {
+        guard !savingMode else { return }
+        savingMode = true
+        Task {
+            defer { savingMode = false }
+            do {
+                try await library.journal.setTravelMode(mode, for: id)
+                await library.reload(settings: map.settings)
+            } catch { modeError = true }
         }
     }
 
