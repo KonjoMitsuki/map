@@ -21,3 +21,9 @@
 **試す前に。** ZIPを展開するとIPA・`SOURCE.txt`・`SHA256SUMS.txt`が入っている。ZIPや未署名IPAのアイコンを直接タップしただけではiPhoneにインストールできない。自身の正規の開発署名と有効なプロビジョニングを使用する。同じ署名・IDで上書きすることを想定し、本番の記録を先に退避。5本の同時インストールを前提にせず、端末・環境が異なる場合のデータ保持は保証しない。古い版に新しいデータを書き戻さず、テストデータのみで試す。秘密鍵・パスワードを共有しない。詳細は[受入確認](PHASE_ACCEPTANCE.md)と[各Phase実装](PHASE_IMPLEMENTATION.md)。
 
 **追加候補版との区別。** 上記のPhase 4は規制判定を加えた最初の節目で、後から追加した[端末内ナビ](LOCAL_NAVIGATION.md)の音声・練習コースUIを含まない。
+
+## Phase 4追加ナビ版の検証結果
+
+対象 [f0ac26c](https://github.com/KonjoMitsuki/map/commit/f0ac26c38150876302a5f428fcbe69ddbdbd07d05b5aa76affdea3c62e0151e1)。[統合CI 51913862862](https://github.com/KonjoMitsuki/map/actions/runs/51913862862) 成功。macOS上の共通テスト53/53（0.424秒）、iPhoneシミュレータUI 9/9（1040.503秒）。新規の架空コース開始→移動→逸脱・再探索→到着→終了は83.622秒。Release iphoneos arm64ビルドも成功。音源が人間に聞こえたこと、実道路パックや現地GPS、本人の端末での署名と動作は、このCIからは確認できない。
+
+[追加版未署名IPAのartifact](https://github.com/KonjoMitsuki/map/actions/runs/51913862862/artifacts/17900800708)（2026-12-27 16:57:29 JSTまで）。ZIPと配布digestは照合一致。IPA 698,588 bytes、SHA-256 `2e5737ac69b4e7ce3313fab08fc8daccfae5d13e718dec778754445a354b4007`。Bundle ID、バージョン、実行ファイルarm64、ZIP整合性を独立に確認した。歴史的なPhase 4節目版とは別のファイル。

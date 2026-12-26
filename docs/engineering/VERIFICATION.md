@@ -35,3 +35,5 @@
 ## 追加検証
 
 上記の8件中7件の後に、[再検証51907942427](https://github.com/KonjoMitsuki/map/actions/runs/51907942427)で8/8成功。Phase 4追加の状態・音声・UI・実機試験の区分は[端末内ナビ](../LOCAL_NAVIGATION.md)を参照。統合合格に実機は含めない。
+
+**追加ナビ版の最終検証：** [CI実測・SHA照合](../TEST_REPORT.md)：共通53/53、iPhoneシミュレータUI 9/9成功。未署名IPA生成済み。実機と実道路の検証は未実施。

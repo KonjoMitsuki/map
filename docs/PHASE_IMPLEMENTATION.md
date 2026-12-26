@@ -63,3 +63,5 @@
 ## Phase 4追加版（5本の節目IPAとは別）
 
 [端末内ナビの操作、実装、制限](LOCAL_NAVIGATION.md)。集約CI [51907942427](https://github.com/KonjoMitsuki/map/actions/runs/51907942427) は追加ナビ前の共通45/45・画面8/8成功。新しいコードの検証と混同しない。
+
+**追加ナビ版の最終検証：** [CI実測・SHA照合](TEST_REPORT.md)：共通53/53、iPhoneシミュレータUI 9/9成功。未署名IPA生成済み。実機と実道路の検証は未実施。

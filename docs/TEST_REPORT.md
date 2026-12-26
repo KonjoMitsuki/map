@@ -171,3 +171,9 @@ Linux共通45/45成功。確定した道路の往路・復路・両方向、注�
 追加ナビでは並走路・未確認道路も測位候補として確認するよう変更した際、架空の道路が斜めに交差する点を「必ず案内が出る」と誤って期待した1件が失敗（53件中1件）。この点は保留、離れた次の測位で復帰、を個別に検証し、合成入力の進行ボタンも曖昧な点で停滞しないよう修正。Linux共通 **53/53成功（0.475秒）**、Swift iOSターゲット構文解析成功。iOSでの型検査・画面試験・実機の聴取試験の代用ではない。
 
 追加版の初回Mac CI [51913397863](https://github.com/KonjoMitsuki/map/actions/runs/51913397863)でSwiftUIの型検査が失敗（property wrapper can only apply to a single variable）。UIテスト・IPA生成には未到達。@Publishedを1プロパティずつに分け、実案内の測位購読も地図追従から分離して再検証する。
+
+## Phase 4追加ナビ版の検証結果
+
+対象 [f0ac26c](https://github.com/KonjoMitsuki/map/commit/f0ac26c38150876302a5f428fcbe69ddbdbd07d05b5aa76affdea3c62e0151e1)。[統合CI 51913862862](https://github.com/KonjoMitsuki/map/actions/runs/51913862862) 成功。macOS上の共通テスト53/53（0.424秒）、iPhoneシミュレータUI 9/9（1040.503秒）。新規の架空コース開始→移動→逸脱・再探索→到着→終了は83.622秒。Release iphoneos arm64ビルドも成功。音源が人間に聞こえたこと、実道路パックや現地GPS、本人の端末での署名と動作は、このCIからは確認できない。
+
+[追加版未署名IPAのartifact](https://github.com/KonjoMitsuki/map/actions/runs/51913862862/artifacts/17900800708)（2026-12-27 16:57:29 JSTまで）。ZIPと配布digestは照合一致。IPA 698,588 bytes、SHA-256 `2e5737ac69b4e7ce3313fab08fc8daccfae5d13e718dec778754445a354b4007`。Bundle ID、バージョン、実行ファイルarm64、ZIP整合性を独立に確認した。歴史的なPhase 4節目版とは別のファイル。
