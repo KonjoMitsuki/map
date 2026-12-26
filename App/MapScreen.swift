@@ -157,8 +157,22 @@ struct MapScreen: View {
         } else if map.offline {
             warning("オフラインです。背景地図や地点検索を利用できない場合があります。")
         }
-        if let place = map.selectedPlace, map.settings.background.canSearchApple {
-            notice("検索地点：\(place.name)", action: "解除") { map.select(nil) }
+        if let place = map.selection.preview, map.settings.background.canSearchApple {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("検索地点：\(place.name)").font(.subheadline).lineLimit(2)
+                HStack {
+                    Button("閉じる") { map.select(nil) }.frame(minHeight: 44)
+                    Spacer()
+                    Button(map.selection.destination == nil ? "目的地にする" : "目的地を変更") {
+                        map.confirmDestination()
+                    }.buttonStyle(.borderedProminent)
+                }
+            }
+            .padding(.horizontal, 14).background(.bar)
+        } else if let destination = map.selection.destination, map.settings.background.canSearchApple {
+            notice("目的地：\(destination.name)（経路案内は未対応）", action: "解除") {
+                map.clearDestination()
+            }
         } else if library.selectedTrip != nil && map.settings.tracks {
             notice("選択した記録を表示中", action: "選択解除") { library.selectedTrip = nil }
         }

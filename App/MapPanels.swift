@@ -26,6 +26,9 @@ struct LayerSheet: View {
                 } header: {
                     Text("背景地図")
                 } footer: {
+                    if map.selection.destination != nil {
+                        Text("背景を変えるとAppleの検索結果と目的地を解除します。")
+                    }
                     Text("施設・住所の検索はAppleマップのみです。地理院地図は表示範囲のタイルを国土地理院から取得します。Googleマップは請求設定と利用条件の確認前です。")
                 }
                 Section("表示するレイヤー") {

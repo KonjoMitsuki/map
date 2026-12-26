@@ -62,8 +62,12 @@ private struct AppleRenderer: View {
                         PinView(mark: pin, edit: overlays.edit)
                     }
                 }
-                if let place = map.selectedPlace {
+                if let place = map.selection.preview {
                     Marker(place.name, coordinate: place.point.coordinate).tint(.pink)
+                }
+                if let destination = map.selection.destination, destination.id != map.selection.preview?.id {
+                    Marker("目的地：" + destination.name, systemImage: "flag.fill", coordinate: destination.point.coordinate)
+                        .tint(.indigo)
                 }
                 if let current = overlays.current {
                     Annotation("現在地", coordinate: current.coordinate) { PositionDot() }

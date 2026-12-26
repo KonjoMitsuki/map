@@ -1,6 +1,11 @@
 name: iOS ビルド
 
 on:
+  push:
+    branches: [dev/phase1-map-20261226]
+    paths-ignore:
+      - 'docs/**'
+      - '*.md'
   workflow_dispatch:
     inputs:
       ipa:

@@ -39,3 +39,7 @@ Appleでの施設・住所検索には [MKLocalSearch](https://developer.apple.c
 ## 導入
 
 [AppleのPersonal Team](https://developer.apple.com/help/account/basics/about-your-developer-account/) は無料だがプロファイルの期限は発行から7日。[BariStoreのREADME](https://github.com/barismd/BariStore/blob/2fd0900a4e363a0556179a7af061876d6e8e6f2f/README.md) と[仕組み](https://github.com/barismd/BariStore/blob/2fd0900a4e363a0556179a7af061876d6e8e6f2f/docs/how-it-works.md) では、iOS 27以降でa-Shell系アプリとループバックVPNを使い、端末上でIPAを署名・導入してプロファイルを更新できるとしている。Appleとは別のプロジェクト。本人の端末はiOS 27.4（要確認）で条件を満たす見込みだが、アカウント、実効App ID、署名、バックグラウンド更新と保存データの継続は未検証。Macはないため、当面はこの経路を試す。確認手順は [BUILD_GUIDE.md](BUILD_GUIDE.md) に記載する。
+
+## 2026-12-26 検索地点の目的地指定
+
+M02の目的地指定は経路作成の開始を意味しない。Appleの検索結果由来の目的地はApple地図のメモリ内だけで保持し、バックアップや本人のピンには入れない。

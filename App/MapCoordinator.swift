@@ -67,20 +67,13 @@ struct MapSettings: Codable {
     var periodDays = 0
 }
 
-// M07: Appleの検索結果は表示専用。永続化するMarkとは別の型にする。
-struct ApplePlace: Identifiable {
-    let id = UUID()
-    let name: String
-    let point: GeoPoint
-}
-
 @MainActor
 final class MapCoordinator: ObservableObject {
     @Published var settings: MapSettings {
         didSet {
             if oldValue.background != settings.background {
                 cancelSearch()
-                selectedPlace = nil
+                selection.clear()
                 tileFailed = false
             }
             if let data = try? JSONEncoder().encode(settings) {
@@ -97,7 +90,7 @@ final class MapCoordinator: ObservableObject {
 
     @Published var query = ""
     @Published private(set) var places: [ApplePlace] = []
-    @Published private(set) var selectedPlace: ApplePlace?
+    @Published private(set) var selection = ApplePlaceSelection()
     @Published private(set) var searching = false
     @Published private(set) var searchIssue: String?
     private var search: MKLocalSearch?
@@ -184,9 +177,12 @@ final class MapCoordinator: ObservableObject {
 
     func select(_ place: ApplePlace?) {
         guard settings.background.canSearchApple else { return }
-        selectedPlace = place
+        selection.show(place, on: settings.background)
         if let place { center(on: place.point, width: 0.008) }
     }
+
+    func confirmDestination() { selection.confirm(on: settings.background) }
+    func clearDestination() { selection.clear() }
 
     func isVisible(_ mark: Mark) -> Bool {
         if mark.kind != .note { return settings.restrictions }
