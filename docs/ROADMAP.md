@@ -68,3 +68,5 @@ Phase 0/1とも実機合格とはしていない。Googleの準備待ちに他�
 | S02 | バックアップJSONを実ファイル経由で新しい空のSQLiteへ復元、再読み込みは0件。旧形式／競合／32 MiB上限の試験 | 実機のFiles往復。シミュレータの初回Files画面試験は保存先に到達できず、再調査中 |
 
 [Phase 2のCI](https://github.com/KonjoMitsuki/map/actions/runs/51899637910)：共通27/27とアプリビルド成功、E04画面操作成功、S02画面操作は未合格。Phase 2実機受入の完了とはしない。
+
+**S02再検証**：[Files対象CI](https://github.com/KonjoMitsuki/map/actions/runs/51902675734)にて、シミュレータ上で合成走行を作成し、iPhone内に書き出したJSONをその場で読み直し、重複0件を確認（171.045秒）。E04とS02はそれぞれ画面合格済み。実機での受入は未確認。
