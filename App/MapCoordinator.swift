@@ -128,6 +128,15 @@ final class MapCoordinator: ObservableObject {
     @Published private(set) var tiles = TileRecovery()
     @Published private(set) var offline = false
 
+    @Published private(set) var navigation = NavigationMapGate()
+    func clearNavigationPreparation() { navigation.end() }
+    func chooseBackground(_ target: BackgroundMap) {
+        if let allowed = navigation.request(target) { settings.background = allowed }
+    }
+    func resolveBackground(_ decision: NavigationMapGate.Resolution) {
+        if let target = navigation.resolve(decision) { settings.background = target }
+    }
+
     @Published var endpoints = RouteEndpoints()
     @Published var query = ""
     @Published private(set) var places: [ApplePlace] = []

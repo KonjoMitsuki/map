@@ -144,6 +144,12 @@ struct MapScreen: View {
         if map.bookmarkWriteFailed {
             warning("地図の表示範囲を保存できません。走行記録の保存とは別です。")
         }
+        if map.navigation.state == .requiresNewRoute {
+            notice("前の案内は終了しました。新しい地図で地点を選んでください。", action: "地点を確認") {
+                map.clearNavigationPreparation()
+                panel = .endpoints
+            }
+        }
         if let message = library.message {
             notice(message, action: "閉じる") { library.message = nil }
         }
@@ -162,7 +168,10 @@ struct MapScreen: View {
                 HStack {
                     Button("再読み込み") { map.retryTiles() }.frame(minHeight: 44)
                     Spacer()
-                    Button("白地図へ") { map.settings.background = .blank }.frame(minHeight: 44)
+                    Button("白地図へ") {
+                        map.chooseBackground(.blank)
+                        if map.navigation.pending != nil { panel = .layers }
+                    }.frame(minHeight: 44)
                 }
             }
             .padding(.horizontal, 14).background(.bar)

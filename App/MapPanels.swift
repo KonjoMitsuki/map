@@ -9,10 +9,18 @@ struct LayerSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                if let target = map.navigation.pending {
+                    Section("案内中の地図切替") {
+                        Text("現在の案内は「" + target.title + "」に引き継げません。")
+                        Button("今の地図で案内を続ける") { map.resolveBackground(.stay) }
+                        Button("案内を終了して切り替える") { map.resolveBackground(.endGuidance) }
+                        Button("切り替えて新しい経路を準備") { map.resolveBackground(.prepareNewRoute) }
+                    }
+                }
                 Section {
                     ForEach(BackgroundMap.allCases, id: \.self) { source in
                         Button {
-                            map.settings.background = source
+                            map.chooseBackground(source)
                         } label: {
                             HStack {
                                 Text(source.title).foregroundStyle(.primary)
@@ -54,7 +62,7 @@ struct LayerSheet: View {
                     .accessibilityIdentifier("layers.travelMode")
                     .onChange(of: map.settings.travelFilter) { library.selectedTrip = nil }
                     Button("走った道だけを白地図で見る") {
-                        map.settings.background = .blank
+                        map.chooseBackground(.blank)
                         map.settings.tracks = true
                         map.settings.pins = false
                         map.settings.strokes = false
