@@ -112,6 +112,7 @@ final class MapCoordinator: ObservableObject {
             if oldValue.background != settings.background {
                 cancelSearch()
                 selection.clear()
+                endpoints.changingBackground(to: settings.background)
                 tiles.reset()
             }
             if let data = try? JSONEncoder().encode(settings) {
@@ -127,6 +128,7 @@ final class MapCoordinator: ObservableObject {
     @Published private(set) var tiles = TileRecovery()
     @Published private(set) var offline = false
 
+    @Published var endpoints = RouteEndpoints()
     @Published var query = ""
     @Published private(set) var places: [ApplePlace] = []
     @Published private(set) var selection = ApplePlaceSelection()
@@ -223,8 +225,16 @@ final class MapCoordinator: ObservableObject {
     func retryTiles() { tiles.reset() }
     func reportTileFailure(_ id: UUID) { tiles.reportFailure(from: id) }
 
-    func confirmDestination() { selection.confirm(on: settings.background) }
-    func clearDestination() { selection.clear() }
+    func confirmDestination() {
+        selection.confirm(on: settings.background)
+        if let place = selection.destination {
+            endpoints.destination = .init(name: place.name, point: place.point, source: .apple)
+        }
+    }
+    func clearDestination() {
+        selection.clear()
+        if endpoints.destination?.source == .apple { endpoints.destination = nil }
+    }
 
     func isVisible(_ mark: Mark) -> Bool {
         if mark.kind != .note { return settings.restrictions }

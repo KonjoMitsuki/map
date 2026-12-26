@@ -2,13 +2,14 @@ import MopedCore
 import SwiftUI
 
 private enum Panel: Identifiable {
-    case layers, search, library, mark(Mark)
+    case layers, search, library, endpoints, mark(Mark)
 
     var id: String {
         switch self {
         case .layers: "layers"
         case .search: "search"
         case .library: "library"
+        case .endpoints: "endpoints"
         case .mark(let mark): mark.id.uuidString
         }
     }
@@ -53,6 +54,8 @@ struct MapScreen: View {
         .tint(.indigo)
         .sheet(item: $panel) { sheet in
             switch sheet {
+            case .endpoints:
+                RouteEndpointSheet(map: map, recorder: recorder, library: library)
             case .layers:
                 LayerSheet(map: map, library: library)
                     .presentationDetents([.medium, .large])
@@ -117,6 +120,7 @@ struct MapScreen: View {
             }
             .accessibilityIdentifier("map.layers")
             Spacer(minLength: 0)
+            icon("経路の地点", "point.topleft.down.to.point.bottomright.curvepath") { panel = .endpoints }
             if map.settings.background.canSearchApple {
                 icon("地点を検索", "magnifyingglass") { panel = .search }
             }

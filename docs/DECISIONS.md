@@ -47,3 +47,6 @@ M02の目的地指定は経路作成の開始を意味しない。Appleの検索
 ## E04：移動手段は走行後に本人が指定する
 
 新旧の走行記録は自動分類しない。終了または中断した履歴を本人が編集し、端末内と本人の明示的なJSON書き出しにだけ保存する。未分類の記録を原付と表示しない。手段を付け直しても時間・位置・距離の原記録は変えない。地図の累積軌跡では期間と手段の両方を満たす記録を表示し、履歴から直接選んだ1件は優先する。
+
+### N01 入力と経路プロバイダーの分離
+外部経路サービス・新規契約はこの変更では有効にしない。経路を準備するときに自前の出発・目的地を外部送信したり、道路の道のりを直線距離で代用したりしない。Appleの検索結果はApple背景に限る。Appleの[MapKitの経路](https://developer.apple.com/documentation/mapkit/mkdirections)は原付規制の確認済み出典ではない。[Apple契約 Location and Maps; User Consents](https://developer.apple.com/support/terms/apple-developer-program-license-agreement/)に記載された位置使用への同意、リアルタイム案内のEULA告知などを、実サービス接続前に本人が確認する。契約への同意、登録、位置情報の送信は行っていない。
