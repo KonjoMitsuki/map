@@ -26,8 +26,11 @@ final class PhaseOneTests: XCTestCase {
         let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.38))
         let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.42, dy: 0.38))
         from.press(forDuration: 0.2, thenDragTo: to)
+        let moved = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            abs(pin.frame.midX - initial) > 15
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [moved], timeout: 8), .completed)
         let before = pin.frame
-        XCTAssertGreaterThan(abs(before.midX - initial), 15)
         app.terminate()
         app.launch()
         XCTAssertTrue(pin.waitForExistence(timeout: 20))

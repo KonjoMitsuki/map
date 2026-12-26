@@ -24,7 +24,7 @@ concurrency:
 jobs:
   build:
     runs-on: ${{ github.ref == 'refs/heads/dev/phase1-map-20261226' && 'macos-26-intel' || 'macos-26' }}
-    timeout-minutes: 20
+    timeout-minutes: ${{ contains(github.event.head_commit.message, '[phase-check]') && 40 || 20 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -32,7 +32,8 @@ struct FlatRenderer: View {
             }
             .frame(width: bounds.size.width, height: bounds.size.height)
             .contentShape(Rectangle())
-            .simultaneousGesture(movement(size: bounds.size), including: map.drawing ? .subviews : .all)
+            .simultaneousGesture(pan(size: bounds.size), including: map.drawing ? .subviews : .all)
+            .simultaneousGesture(pinch(size: bounds.size), including: map.drawing ? .subviews : .all)
             .overlay {
                 if map.drawing {
                     DrawingInput(points: $map.draft) { projection.coordinate(at: $0) }
@@ -42,20 +43,25 @@ struct FlatRenderer: View {
         }
     }
 
-    private func movement(size: CGSize) -> some Gesture {
-        let pan = DragGesture(minimumDistance: 4).updating($drag) { value, state, _ in
-            state = value.translation
-        }
-        let pinch = MagnifyGesture().updating($zoom) { value, state, _ in
-            state = value.magnification
-        }
-        return pan.simultaneously(with: pinch).onChanged { _ in
-            overlays.moved()
-        }.onEnded { value in
-            map.didMove(to: Projection(viewport: map.viewport, size: size,
-                                      drag: value.first?.translation ?? .zero,
-                                      scale: Double(value.second?.magnification ?? 1)).viewport, byUser: true)
-        }
+    // 指1本の移動と2本の拡大で完了処理を共有しない。片方の未成立で確定値を失わない。
+    private func pan(size: CGSize) -> some Gesture {
+        DragGesture(minimumDistance: 4)
+            .updating($drag) { value, state, _ in state = value.translation }
+            .onChanged { _ in overlays.moved() }
+            .onEnded { value in
+                map.didMove(to: Projection(viewport: map.viewport, size: size,
+                                           drag: value.translation).viewport, byUser: true)
+            }
+    }
+
+    private func pinch(size: CGSize) -> some Gesture {
+        MagnifyGesture()
+            .updating($zoom) { value, state, _ in state = value.magnification }
+            .onChanged { _ in overlays.moved() }
+            .onEnded { value in
+                map.didMove(to: Projection(viewport: map.viewport, size: size,
+                                           scale: Double(value.magnification)).viewport, byUser: true)
+            }
     }
 
     private func paths(_ projection: Projection) -> some View {
