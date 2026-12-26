@@ -16,5 +16,5 @@ xcrun simctl privacy "$id" grant location org.example.MopedMap
 xcrun simctl location "$id" set 0,0
 xcodebuild -project MopedMap.xcodeproj -scheme MopedMap -derivedDataPath "$derived" \
     -configuration Debug -destination "platform=iOS Simulator,id=$id" \
-    -parallel-testing-enabled NO -only-testing:MopedMapUITests/PhaseZeroTests \
+    -parallel-testing-enabled NO -only-testing:MopedMapUITests \
     -resultBundlePath "$PWD/build/phase0.xcresult" CODE_SIGNING_ALLOWED=NO test

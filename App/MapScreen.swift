@@ -151,10 +151,16 @@ struct MapScreen: View {
         } else if recorder.reducedAccuracy && (recorder.following || recorder.recording) {
             warning("正確な位置情報がオフです。精度の低い点は集計から除外します。")
         }
-        if map.tileFailed && map.settings.background != .blank {
-            notice("一部の地理院タイルを表示できません。", action: "白地図へ") {
-                map.settings.background = .blank
+        if map.tiles.failed && (map.settings.background == .standard || map.settings.background == .pale) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("一部の地理院タイルを表示できません。").font(.footnote)
+                HStack {
+                    Button("再読み込み") { map.retryTiles() }.frame(minHeight: 44)
+                    Spacer()
+                    Button("白地図へ") { map.settings.background = .blank }.frame(minHeight: 44)
+                }
             }
+            .padding(.horizontal, 14).background(.bar)
         } else if map.offline {
             warning("オフラインです。背景地図や地点検索を利用できない場合があります。")
         }

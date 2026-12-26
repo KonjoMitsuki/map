@@ -15,9 +15,8 @@ struct FlatRenderer: View {
                 Color(uiColor: .systemBackground)
                 if map.settings.background != .blank {
                     ForEach(projection.tiles) { tile in
-                        GSITile(tile: tile, background: map.settings.background) { source in
-                            if map.settings.background == source { map.tileFailed = true }
-                        }
+                        GSITile(tile: tile, background: map.settings.background, generation: map.tiles.generation,
+                                failed: map.reportTileFailure)
                         .frame(width: tile.frame.width + 0.5, height: tile.frame.height + 0.5)
                         .position(x: tile.frame.midX, y: tile.frame.midY)
                     }
@@ -81,7 +80,8 @@ struct FlatRenderer: View {
 private struct GSITile: View {
     let tile: Projection.Tile
     let background: BackgroundMap
-    let failed: (BackgroundMap) -> Void
+    let generation: UUID
+    let failed: (UUID) -> Void
     @State private var image: UIImage?
     private static let session = URLSession(configuration: .ephemeral)
 
@@ -93,7 +93,7 @@ private struct GSITile: View {
                 Color(uiColor: .secondarySystemBackground)
             }
         }
-        .task(id: "\(background.rawValue)/\(tile.id)") {
+        .task(id: "\(background.rawValue)/\(tile.id)/\(generation)") {
             image = nil
             guard background == .standard || background == .pale else { return }
             let type = background == .standard ? "std" : "pale"
@@ -107,7 +107,7 @@ private struct GSITile: View {
                 try Task.checkCancellation()
                 image = decoded
             } catch {
-                if !Task.isCancelled { failed(background) }
+                if !Task.isCancelled { failed(generation) }
             }
         }
     }

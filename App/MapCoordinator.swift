@@ -99,7 +99,7 @@ final class MapCoordinator: ObservableObject {
             if oldValue.background != settings.background {
                 cancelSearch()
                 selection.clear()
-                tileFailed = false
+                tiles.reset()
             }
             if let data = try? JSONEncoder().encode(settings) {
                 UserDefaults.standard.set(data, forKey: "mapSettings")
@@ -111,7 +111,7 @@ final class MapCoordinator: ObservableObject {
     @Published var drawing = false
     @Published var drawingTool = Mark.Tool.pen
     @Published var draft: [GeoPoint] = []
-    @Published var tileFailed = false
+    @Published private(set) var tiles = TileRecovery()
     @Published private(set) var offline = false
 
     @Published var query = ""
@@ -206,6 +206,9 @@ final class MapCoordinator: ObservableObject {
         selection.show(place, on: settings.background)
         if let place { center(on: place.point, width: 0.008) }
     }
+
+    func retryTiles() { tiles.reset() }
+    func reportTileFailure(_ id: UUID) { tiles.reportFailure(from: id) }
 
     func confirmDestination() { selection.confirm(on: settings.background) }
     func clearDestination() { selection.clear() }
