@@ -87,3 +87,20 @@ Linux上でアプリ・UIテストSwiftコードの構文、プロジェクト�
 3. 同じ実効App IDの上書き／再署名後、メモ・走行の件数と内容を端末内で比較する。証明書や位置履歴を共有する必要はない。
 
 [先行CI](https://github.com/KonjoMitsuki/map/actions/runs/51879538919) はarm64ランナーを取得できずジョブ未開始。コンパイル・テストの失敗ではない。開発ブランチだけ公開repo用の[標準Intelランナー](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)で再試験する。
+
+## Phase 0 検証の節目（2026-12-26）
+
+対象: `10f7ce4`、[GitHub Actions 実行結果](https://github.com/KonjoMitsuki/map/actions/runs/51881322110)。
+初回のarm64ホストは割当失敗し、ビルド自体が未実行だった。GitHubの記録:
+“The job was not acquired by Runner of type hosted even after multiple attempts” /
+“Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times.”
+
+| 種類 | 環境 | 実測 |
+|---|---|---|
+| 共通テスト | Debian・Swift 6.2.3 / GitHub標準macOS Intel・Xcode 26.6 | 各17件成功、失敗0件 |
+| シミュレータ | Intelホスト上のiPhone 17 Pro | Debugビルド成功。実際のUIから記録開始→休止→再開→保存→履歴を確認、強制終了からの中断表示、白地図設定の再起動復元の3件すべて成功 |
+| 配布物 | iPhoneOS Release（arm64） | ビルドと未署名IPA検査成功。ホストCPUと端末用arm64バイナリは別。外側のZIP 442,843バイト、SHA-256 `4be0dbc187980384d5a7748c6d25ee6a7675e2cdefcf08105b9f002acf221516` |
+| 実際のiPhone | 未試験 | 署名・初回起動、ロック中の測位、権限変更、再署名／更新後の保存内容を本人の端末で照合する。合成位置のUIテストでこれらを代替しない |
+
+[ダウンロード（GitHubログインが必要）](https://github.com/KonjoMitsuki/map/actions/runs/51881322110/artifacts/17885729619) は2026-12-27 11:15 JSTまで。外側のZIPを展開して `MopedMap-unsigned.ipa` を取り出す。そのままインストールはできない。
+M02の検索→目的地指定、手動カメラ位置の再起動復元は共通ロジックの試験とiOSビルドまで。実際の検索サービスや地図ジェスチャーを対象とした自動UI試験は今回の3件に含まない。
