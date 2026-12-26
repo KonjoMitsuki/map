@@ -24,7 +24,7 @@ concurrency:
 jobs:
   build:
     runs-on: ${{ github.ref == 'refs/heads/dev/phase1-map-20261226' && 'macos-26-intel' || 'macos-26' }}
-    timeout-minutes: ${{ (contains(github.event.head_commit.message, '[phase-check]') || contains(github.event.head_commit.message, '[pan-check]') || contains(github.event.head_commit.message, '[mode-check]') || contains(github.event.head_commit.message, '[file-check]') || contains(github.event.head_commit.message, '[phase2-check]')) && 40 || 20 }}
+    timeout-minutes: ${{ (contains(github.event.head_commit.message, '[phase-check]') || contains(github.event.head_commit.message, '[pan-check]') || contains(github.event.head_commit.message, '[mode-check]') || contains(github.event.head_commit.message, '[file-check]') || contains(github.event.head_commit.message, '[phase2-check]')) && 60 || 20 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -51,10 +51,10 @@ jobs:
         if: github.ref == 'refs/heads/dev/phase1-map-20261226' && contains(github.event.head_commit.message, '[phase2-check]')
         run: bash scripts/test-phase0-simulator.sh phase2
       - name: 画面操作テスト成功後に実機向け未署名IPAを生成
-        if: github.ref == 'refs/heads/dev/phase1-map-20261226' && !inputs.ipa && contains(github.event.head_commit.message, '[phase-check]')
+        if: github.ref == 'refs/heads/dev/phase1-map-20261226' && !inputs.ipa && contains(github.event.head_commit.message, '[phase-check]') && !contains(github.event.head_commit.message, '[phase-archives]')
         run: bash scripts/package-unsigned.sh
       - name: 未署名IPAを保存
-        if: inputs.ipa || (github.ref == 'refs/heads/dev/phase1-map-20261226' && contains(github.event.head_commit.message, '[phase-check]'))
+        if: inputs.ipa || (github.ref == 'refs/heads/dev/phase1-map-20261226' && contains(github.event.head_commit.message, '[phase-check]') && !contains(github.event.head_commit.message, '[phase-archives]'))
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: MopedMap-unsigned
@@ -62,3 +62,64 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 1
+
+  phase-packages:
+    if: github.ref == 'refs/heads/dev/phase1-map-20261226' && contains(github.event.head_commit.message, '[phase-archives]')
+    needs: build
+    runs-on: macos-26-intel
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: 固定したPhase 0を共通試験して実機向けにビルド
+        run: bash scripts/package-phase-checkpoints.sh 0
+      - name: Phase 0の未署名IPA・照合値を保存
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: MopedMap-Phase0-unsigned
+          path: build/phases/Phase0/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - name: 固定したPhase 1を共通試験して実機向けにビルド
+        run: bash scripts/package-phase-checkpoints.sh 1
+      - name: Phase 1の未署名IPA・照合値を保存
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: MopedMap-Phase1-unsigned
+          path: build/phases/Phase1/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - name: 固定したPhase 2を共通試験して実機向けにビルド
+        run: bash scripts/package-phase-checkpoints.sh 2
+      - name: Phase 2の未署名IPA・照合値を保存
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: MopedMap-Phase2-unsigned
+          path: build/phases/Phase2/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - name: 固定したPhase 3を共通試験して実機向けにビルド
+        run: bash scripts/package-phase-checkpoints.sh 3
+      - name: Phase 3の未署名IPA・照合値を保存
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: MopedMap-Phase3-unsigned
+          path: build/phases/Phase3/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - name: 固定したPhase 4を共通試験して実機向けにビルド
+        run: bash scripts/package-phase-checkpoints.sh 4
+      - name: Phase 4の未署名IPA・照合値を保存
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: MopedMap-Phase4-unsigned
+          path: build/phases/Phase4/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0

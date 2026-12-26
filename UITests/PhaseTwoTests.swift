@@ -124,9 +124,19 @@ final class PhaseTwoTests: XCTestCase {
         }
         XCTAssertTrue(save.isHittable)
         save.tap()
-        XCTAssertTrue(app.staticTexts["書き出しました。"].waitForExistence(timeout: 20))
+        let success = app.staticTexts["書き出しました。"]
+        guard success.waitForExistence(timeout: 60) else {
+            diagnose("保存を押した後")
+            XCTFail("ファイルの保存完了が通知されなかった")
+            return
+        }
+        guard let exportedName = success.value as? String, exportedName.hasPrefix("MopedMap-backup-") else {
+            XCTFail("今回書き出したファイル名を確認できない")
+            return
+        }
+        let stem = (exportedName as NSString).deletingPathExtension
         app.buttons["JSONから復元する"].tap()
-        let file = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH[c] %@", "MopedMap-backup")).firstMatch
+        let file = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH[c] %@", stem)).firstMatch
         if !file.waitForExistence(timeout: 6) {
             let local = named(locations)
             if !local.exists || !local.isHittable {

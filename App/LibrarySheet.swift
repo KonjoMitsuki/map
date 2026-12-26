@@ -188,6 +188,8 @@ private struct BackupView: View {
     @State private var importing = false
     @State private var busy = false
     @State private var document: BackupDocument?
+    @State private var suggestedName = "MopedMap-backup"
+    @State private var exportedName: String?
     @State private var pending: Data?
     @State private var confirm = false
     @State private var result: String?
@@ -197,10 +199,10 @@ private struct BackupView: View {
             Section {
                 Button("JSONを書き出す") { prepareExport() }
                     .fileExporter(isPresented: $exporting, document: document, contentType: .json,
-                                  defaultFilename: "MopedMap-backup") { outcome in
+                                  defaultFilename: suggestedName) { outcome in
                         document = nil
                         switch outcome {
-                        case .success: result = "書き出しました。"
+                        case .success(let url): exportedName = url.lastPathComponent; result = "書き出しました。"
                         case .failure(let error): result = (error as? CocoaError)?.code == .userCancelled ? nil : "書き出せませんでした。"
                         }
                     }
@@ -216,7 +218,10 @@ private struct BackupView: View {
             }
             .disabled(busy)
             if busy { ProgressView() }
-            if let result { Text(result) }
+            if let result {
+                Text(result)
+                    .accessibilityValue(result == "書き出しました。" ? (exportedName ?? "") : "")
+            }
         }
         .navigationTitle("バックアップと復元")
         .confirmationDialog("まだ端末にない記録を追加しますか？", isPresented: $confirm, titleVisibility: .visible) {
@@ -228,6 +233,13 @@ private struct BackupView: View {
     }
 
     private func prepareExport() {
+        // Allow several backups without targeting the same file on every export.
+        let clock = DateFormatter()
+        clock.locale = Locale(identifier: "en_US_POSIX")
+        clock.dateFormat = "yyyyMMdd-HHmmss"
+        suggestedName = "MopedMap-backup-" + clock.string(from: .now) + "-" + UUID().uuidString.prefix(8)
+        exportedName = nil
+        result = nil
         busy = true
         Task {
             defer { busy = false }
