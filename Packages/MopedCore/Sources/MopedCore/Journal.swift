@@ -73,6 +73,15 @@ public actor Journal {
         return result
     }
 
+    /// E04：保存済みの履歴にだけ手段を付ける。時刻・統計・測位点は変更しない。
+    public func setTravelMode(_ mode: TravelMode, for id: UUID) throws {
+        let rows: [Trip] = try db.fetch("SELECT body FROM trips WHERE id=?", id: id)
+        guard var trip = rows.first else { throw TripError.invalidData }
+        guard !trip.isOpen else { throw TripError.alreadyActive }
+        trip.travelMode = mode == .unclassified ? nil : mode
+        try db.save(trip)
+    }
+
     public func deleteTrip(_ id: UUID) throws {
         guard active?.id != id else { throw TripError.alreadyActive }
         try db.execute("DELETE FROM trips WHERE id=?", id: id)

@@ -25,11 +25,8 @@ final class Library: ObservableObject {
         do {
             let all = try await journal.trips().filter { !$0.isOpen }
             let savedMarks = try await journal.marks()
-            let since = Date().addingTimeInterval(-Double(settings.periodDays) * 86400)
-            let ids = all.filter { trip in
-                if let selectedTrip { return selectedTrip == trip.id }
-                return settings.periodDays == 0 || trip.startedAt >= since
-            }.map(\.id)
+            let since = settings.periodDays > 0 ? Date().addingTimeInterval(-Double(settings.periodDays) * 86400) : nil
+            let ids = all.filter { $0.matchesLayer(since: since, mode: settings.travelFilter, selected: selectedTrip) }.map(\.id)
             let paths = settings.tracks ? try await journal.lines(for: ids) : []
             guard token == revision else { return }
             trips = all

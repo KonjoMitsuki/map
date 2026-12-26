@@ -83,6 +83,18 @@ extension Mark.Kind {
     }
 }
 
+extension TravelMode {
+    var title: String {
+        switch self {
+        case .unclassified: "未分類"
+        case .moped: "原付"
+        case .bicycle: "自転車"
+        case .walking: "徒歩"
+        case .other: "その他"
+        }
+    }
+}
+
 struct MapSettings: Codable {
     var background = BackgroundMap.apple
     var pins = true
@@ -90,6 +102,7 @@ struct MapSettings: Codable {
     var restrictions = true
     var tracks = true
     var periodDays = 0
+    var travelFilter: TravelMode?
 }
 
 @MainActor

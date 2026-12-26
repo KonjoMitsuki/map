@@ -43,6 +43,14 @@ struct LayerSheet: View {
                         Text("過去30日").tag(30)
                     }
                     .onChange(of: map.settings.periodDays) { library.selectedTrip = nil }
+                    Picker("走行ログの移動手段", selection: $map.settings.travelFilter) {
+                        Text("すべて").tag(nil as TravelMode?)
+                        ForEach(TravelMode.allCases, id: \.self) { mode in
+                            Text(mode.title).tag(Optional(mode))
+                        }
+                    }
+                    .accessibilityIdentifier("layers.travelMode")
+                    .onChange(of: map.settings.travelFilter) { library.selectedTrip = nil }
                     Button("走った道だけを白地図で見る") {
                         map.settings.background = .blank
                         map.settings.tracks = true

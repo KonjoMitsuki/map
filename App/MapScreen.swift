@@ -85,6 +85,7 @@ struct MapScreen: View {
             reload()
         }
         .onChange(of: map.settings.periodDays) { reload() }
+        .onChange(of: map.settings.travelFilter) { reload() }
         .onChange(of: map.settings.tracks) { reload() }
         .onChange(of: library.selectedTrip) { reload() }
         .task { await library.reload(settings: map.settings) }

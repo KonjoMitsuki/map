@@ -31,7 +31,10 @@ struct LibrarySheet: View {
                         Text("終了した記録はここに表示されます。").foregroundStyle(.secondary)
                     }
                     ForEach(library.trips) { trip in
-                        TripRow(trip: trip) {
+                        TripRow(trip: trip, changeMode: { mode in
+                            try await library.journal.setTravelMode(mode, for: trip.id)
+                            await library.reload(settings: map.settings)
+                        }) {
                             guard let fix = trip.lastUsable else { return }
                             map.settings.tracks = true
                             library.selectedTrip = trip.id
@@ -89,10 +92,35 @@ struct LibrarySheet: View {
 
 private struct TripRow: View {
     let trip: Trip
+    let changeMode: (TravelMode) async throws -> Void
     let show: () -> Void
+    @State private var savingMode = false
+    @State private var modeError = false
 
     var body: some View {
         DisclosureGroup {
+            Menu {
+                ForEach(TravelMode.allCases, id: \.self) { mode in
+                    Button {
+                        guard !savingMode else { return }
+                        savingMode = true
+                        Task {
+                            defer { savingMode = false }
+                            do { try await changeMode(mode) } catch { modeError = true }
+                        }
+                    } label: {
+                        if mode == trip.effectiveTravelMode { Label(mode.title, systemImage: "checkmark") }
+                        else { Text(mode.title) }
+                    }
+                }
+            } label: {
+                LabeledContent("移動手段", value: trip.effectiveTravelMode.title)
+            }
+            .accessibilityLabel("移動手段")
+            .accessibilityValue(trip.effectiveTravelMode.title)
+            .accessibilityIdentifier("trip.travelMode")
+            .disabled(savingMode)
+            .alert("移動手段を保存できません", isPresented: $modeError) { Button("閉じる") {} }
             LabeledContent("経過時間", value: duration(trip.elapsed))
             LabeledContent("移動時間", value: duration(trip.movingSeconds))
             LabeledContent("移動時の平均", value: trip.averageKmh.map { String(format: "%.1f km/h", $0) } ?? "算出不可")

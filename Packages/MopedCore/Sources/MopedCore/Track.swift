@@ -55,6 +55,11 @@ public struct Sample: Codable, Equatable, Sendable {
     public let receivedInBackground: Bool
 }
 
+/// E04：移動手段は利用者が選ぶ。測位値からは推定しない。
+public enum TravelMode: String, Codable, CaseIterable, Sendable {
+    case unclassified, moped, bicycle, walking, other
+}
+
 public enum TripState: String, Codable, Sendable {
     case recording, paused, finished, interrupted
 }
@@ -76,6 +81,9 @@ public struct Trip: Identifiable, Codable, Equatable, Sendable {
     public private(set) var backgroundCount = 0
     public private(set) var gapCount = 0
     public private(set) var segment = 0
+    /// 属性のない既存SQLite・JSONは未分類として読める。
+    public internal(set) var travelMode: TravelMode?
+    public var effectiveTravelMode: TravelMode { travelMode ?? .unclassified }
     private var lastReceived: Date?
     private var resumedAt: Date
     private var newSegment = true
@@ -83,6 +91,13 @@ public struct Trip: Identifiable, Codable, Equatable, Sendable {
     public var isOpen: Bool { state == .recording || state == .paused }
     public var elapsed: TimeInterval { updatedAt.timeIntervalSince(startedAt) }
     public var averageKmh: Double? { movingSeconds > 0 ? distanceMeters / movingSeconds * 3.6 : nil }
+
+    /// 単独の履歴を選んだ時のみ累積表示用の期間・種別を解除する。
+    public func matchesLayer(since: Date?, mode: TravelMode?, selected: UUID? = nil) -> Bool {
+        guard !isOpen else { return false }
+        if let selected { return id == selected }
+        return (since.map { startedAt >= $0 } ?? true) && (mode == nil || mode == effectiveTravelMode)
+    }
 
     init(start: Date) {
         id = UUID()
