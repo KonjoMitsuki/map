@@ -132,14 +132,26 @@ struct MarkEditor: View {
                     TextField("タグ（カンマ区切り）", text: $mark.tags)
                 }
                 Section {
-                    Picker("種類", selection: $mark.kind) {
+                    Picker("扱い", selection: $mark.kind) {
                         ForEach(Mark.Kind.allCases, id: \.self) { kind in
                             Label(kind.name, systemImage: kind.icon).tag(kind)
                         }
                     }
                     .onChange(of: mark.kind) {
+                        if mark.kind == .note { mark.restriction = nil }
                         if mark.kind == .prohibited { mark.ink = .red }
                         if mark.kind == .caution { mark.ink = .orange }
+                    }
+                    if mark.kind != .note {
+                        Picker("理由", selection: restriction(\.reason)) {
+                            ForEach(Mark.Reason.allCases, id: \.self) { Text($0.name).tag($0) }
+                        }
+                        if mark.supportsDirection {
+                            Picker("対象方向", selection: restriction(\.direction)) {
+                                ForEach(Mark.Direction.allCases, id: \.self) { Text($0.name).tag($0) }
+                            }
+                        }
+                        TextField("条件（時間帯・曜日など）", text: restriction(\.condition))
                     }
                     Picker("色", selection: $mark.ink) {
                         ForEach(Mark.Ink.allCases, id: \.self) { ink in
@@ -152,7 +164,9 @@ struct MarkEditor: View {
                         }
                     }
                 } footer: {
-                    Text("「通行禁止」は自分で登録する回避対象です。道路との照合や経路への反映は未対応です。")
+                    if mark.kind != .note {
+                        Text("注意は表示のみ。回避対象は自分が避けたい場所の記録です。自動迂回には未対応です。")
+                    }
                 }
                 if library.marks.contains(where: { $0.id == mark.id }) {
                     Button("削除", role: .destructive) { deleting = true }
@@ -172,6 +186,14 @@ struct MarkEditor: View {
                 Button("削除", role: .destructive) { commit(delete: true) }
             }
         }
+    }
+
+    private func restriction<T>(_ key: WritableKeyPath<Mark.Restriction, T>) -> Binding<T> {
+        Binding(get: { (mark.restriction ?? .init())[keyPath: key] }, set: { value in
+            var detail = mark.restriction ?? .init()
+            detail[keyPath: key] = value
+            mark.restriction = detail
+        })
     }
 
     private func commit(delete: Bool) {

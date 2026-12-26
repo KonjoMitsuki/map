@@ -35,6 +35,20 @@ public struct Mark: Identifiable, Codable, Equatable, Sendable {
 
     // v1の既存メモ・バックアップにはtoolがなく、従来どおりの点・線として扱う。
     public var tool: Tool?
+    public enum Reason: String, Codable, CaseIterable, Sendable {
+        case unspecified, trafficRestriction, danger, steep
+    }
+    public enum Direction: String, Codable, CaseIterable, Sendable { case both, drawn, reverse }
+    public struct Restriction: Codable, Equatable, Sendable {
+        public var reason: Reason = .unspecified
+        public var direction: Direction = .both
+        public var condition: String = ""
+        public init() {}
+    }
+    // 保存は本人の観察だけ。公的規制の確認・ルート計算の結果ではない。
+    public var restriction: Restriction?
+    public var avoidanceRequested: Bool { kind == .prohibited }
+    public var supportsDirection: Bool { !isPin && tool != .outline && points.first != points.last }
     public let id: UUID
     public let points: [GeoPoint]
     public let createdAt: Date
@@ -64,6 +78,7 @@ public struct Mark: Identifiable, Codable, Equatable, Sendable {
     public var isPin: Bool { points.count == 1 }
     public var isValid: Bool {
         !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && (restriction == nil || (kind != .note && (supportsDirection || restriction?.direction == .both)))
             && (tool?.accepts(points) ?? true) && (tool != .outline || points.first == points.last)
             && !points.isEmpty && points.allSatisfy(\.isValid) && (1...16).contains(width)
     }

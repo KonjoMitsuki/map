@@ -49,12 +49,28 @@ extension Mark.Tool {
     }
 }
 
+extension Mark.Reason {
+    var name: String {
+        switch self {
+        case .unspecified: "指定なし"
+        case .trafficRestriction: "通行規制"
+        case .danger: "危険箇所"
+        case .steep: "急坂"
+        }
+    }
+}
+extension Mark.Direction {
+    var name: String {
+        switch self { case .both: "両方向"; case .drawn: "描いた方向"; case .reverse: "逆方向" }
+    }
+}
+
 extension Mark.Kind {
     var name: String {
         switch self {
         case .note: "メモ"
         case .caution: "注意"
-        case .prohibited: "通行禁止"
+        case .prohibited: "回避対象"
         }
     }
 
