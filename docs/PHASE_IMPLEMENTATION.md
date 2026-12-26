@@ -59,3 +59,7 @@
 **更新：N01シミュレータ実測。** [8件同時のUI試験](https://github.com/KonjoMitsuki/map/actions/runs/51904246394)でN01地点選択／記録継続は71.258秒で合格（全体7/8）。S02は「保存」を押した後のシステム完了を同runでは確認できず、当該runにIPAはない。Phase 2単独試験の成功と区別する。
 
 要求から設計・DB・試験までのつながりは[ソフトウェア工学文書一式](engineering/README.md)を参照。
+
+## Phase 4追加版（5本の節目IPAとは別）
+
+[端末内ナビの操作、実装、制限](LOCAL_NAVIGATION.md)。集約CI [51907942427](https://github.com/KonjoMitsuki/map/actions/runs/51907942427) は追加ナビ前の共通45/45・画面8/8成功。新しいコードの検証と混同しない。

@@ -13,3 +13,7 @@
 [OpenStreetMapの公式ライセンス説明](https://www.openstreetmap.org/copyright)は帰属表示やデータの共有条件を案内する。日本の地域抽出候補は[Geofabrikの配布一覧](https://download.geofabrik.de/asia/japan/index.html)。[mopedタグの資料](https://wiki.openstreetmap.org/wiki/Key:moped)は記述方法の参考で、日本の公的規制の証明ではない。地理院の背景タイルから通行規制を推定しない。データの欠落・逆走・曜日時刻・一時規制・二段階右折の扱いには別の試験と検証可能な出典が必要。不明な区間は通行可にしない。
 
 [AppleのMKDirections](https://developer.apple.com/documentation/mapkit/mkdirections)は通常経路の選択肢であって、第一種原付適合の保証ではない。[Apple利用条件](https://developer.apple.com/support/terms/apple-developer-program-license-agreement/)も確認が必要。外部サービスの登録、実道路パック取得、位置送信、費用の発生、規約承諾はしていない。利用者が許可するまで行わない。
+
+## 実道取得の前段
+
+[出典別の実装・同意・配布・検証手順](LOCAL_NAVIGATION.md#地域パックの判断手順未実行)。GeofabrikとJARTICの実データは未取得。許可リストは空で、購入・課金・外部座標送信を行わない。

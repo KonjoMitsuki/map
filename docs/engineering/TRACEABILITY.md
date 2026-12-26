@@ -16,3 +16,7 @@
 |M04・M05・N05・N06・E06〜E08・A05・S03|Phase 5以降の拡張。実装・データ・費用は[ROADMAP](../ROADMAP.md)で別管理|本書の初期引渡し受入対象外。将来試験を策定|
 
 **例：** バックアップの二重復元を調べるなら、S02→D7・D13・D14→PS-3.2→M3/M6とALG-RESTORE→[JournalTests](../../Packages/MopedCore/Tests/MopedCoreTests/JournalTests.swift)・[PhaseTwoTests](../../UITests/PhaseTwoTests.swift)→T-BK。静的なコード説明と操作結果を同じ証拠として数えない。
+
+## 追加要求の追跡
+
+N01/N02/A04 → LocalRoadPack.validate／LocalCourse.make → LocalCourseTests。N03/N04 → RoadMatch／CourseSession.observe → CourseSessionTests → NavigationConsole／NavigationPracticeTests。N07 → NavigationMapGate → MapScreen.onChange。実データの規制版・配布ゲート、再検証手順は[端末内ナビ](../LOCAL_NAVIGATION.md)。
