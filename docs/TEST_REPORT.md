@@ -122,3 +122,5 @@ A04の[Mac CI](https://github.com/KonjoMitsuki/map/actions/runs/51883646464)は�
 ### Phase 1 節目（継続中）
 
 [再試験 51887038832](https://github.com/KonjoMitsuki/map/actions/runs/51887038832)は共通22件・アプリのシミュレータ向けビルド成功。UI 4/5：マーカーとPhase 0の3件が成功。パン後の画面上のピン移動の待機がタイムアウトした（`XCTWaiterResult(rawValue: 2)`、期待値1）。再起動後の位置テストに進めず、この版のIPAは未生成。入力・描画位置・アクセシビリティ座標を切り分ける。実機・Googleは[実機受入表](PHASE_ACCEPTANCE.md)参照。
+
+- [対象再試験 51891202269](https://github.com/KonjoMitsuki/map/actions/runs/51891202269)：テスト用ピンの画面描画は **88.54 pt** 右へ移動する一方、アクセシビリティ枠の中心の変化は **0 pt**。テストが参照していたレイアウト枠と実描画の違いを確認した。XCTestがシミュレータのスクリーンショットからピンの色重心を測定し、白地図の単指ドラッグ後15 pt超・再起動後の水平／垂直ずれ4 pt以内を満たした。対象UI 1/1成功（107.990秒）。この単独診断ではIPAは生成しない。実機・VoiceOverの実操作は未確認。
