@@ -196,7 +196,21 @@ private struct BackupView: View {
         Form {
             Section {
                 Button("JSONを書き出す") { prepareExport() }
+                    .fileExporter(isPresented: $exporting, document: document, contentType: .json,
+                                  defaultFilename: "MopedMap-backup") { outcome in
+                        document = nil
+                        switch outcome {
+                        case .success: result = "書き出しました。"
+                        case .failure(let error): result = (error as? CocoaError)?.code == .userCancelled ? nil : "書き出せませんでした。"
+                        }
+                    }
                 Button("JSONから復元する") { importing = true }
+                    .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { outcome in
+                        switch outcome {
+                        case .success(let url): read(url)
+                        case .failure(let error): result = (error as? CocoaError)?.code == .userCancelled ? nil : "ファイルを開けません。"
+                        }
+                    }
             } footer: {
                 Text("走行履歴、地点メモ、手書きが対象です。位置情報を含む暗号化されていないファイルです。保存先を確認してください。上限は32 MiBです。")
             }
@@ -205,20 +219,6 @@ private struct BackupView: View {
             if let result { Text(result) }
         }
         .navigationTitle("バックアップと復元")
-        .fileExporter(isPresented: $exporting, document: document, contentType: .json,
-                      defaultFilename: "MopedMap-backup") { outcome in
-            document = nil
-            switch outcome {
-            case .success: result = "書き出しました。"
-            case .failure(let error): result = (error as? CocoaError)?.code == .userCancelled ? nil : "書き出せませんでした。"
-            }
-        }
-        .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { outcome in
-            switch outcome {
-            case .success(let url): read(url)
-            case .failure(let error): result = (error as? CocoaError)?.code == .userCancelled ? nil : "ファイルを開けません。"
-            }
-        }
         .confirmationDialog("まだ端末にない記録を追加しますか？", isPresented: $confirm, titleVisibility: .visible) {
             Button("復元する") { restore() }
             Button("キャンセル", role: .cancel) { pending = nil }
