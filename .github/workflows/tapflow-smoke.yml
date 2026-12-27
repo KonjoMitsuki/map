@@ -24,10 +24,17 @@ jobs:
           bash scripts/build-ios.sh
           app="$PWD/build/DerivedData/Build/Products/Debug-iphonesimulator/MopedMap.app"
           test -d "$app"
-          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/MopedMap.app.zip"
           udid=$(xcrun simctl list devices available -j | python3 -c 'import json,sys;print(next(d["udid"] for r,v in sorted(json.load(sys.stdin)["devices"].items(),reverse=True) if ".iOS-" in r for d in v if d["isAvailable"] and d["name"].startswith("iPhone")))')
           xcrun simctl bootstatus "$udid" -b
+          # Xcode's standard local adhoc Simulator signature (no account, device, profile or distribution certificate).
+          xcodebuild -quiet -project MopedMap.xcodeproj -scheme MopedMap -configuration Debug -derivedDataPath "$PWD/build/hosted-signed" -destination "platform=iOS Simulator,id=$udid" CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- build
+          app="$PWD/build/hosted-signed/Build/Products/Debug-iphonesimulator/MopedMap.app"
+          codesign --verify --strict "$app"
+          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/MopedMap.app.zip"
           xcrun simctl install "$udid" "$app"
+          xcrun simctl launch "$udid" org.example.MopedMap | tee "$RUNNER_TEMP/proof/native-launch.txt"
+          sleep 5
+          xcrun simctl io "$udid" screenshot "$RUNNER_TEMP/proof/01-native-launch.png"
           echo "UDID=$udid" >> "$GITHUB_ENV"
       - name: Install version-matched Tapflow CLI and check prerequisites
         shell: bash
@@ -78,11 +85,12 @@ jobs:
           name: moped-map-layers
           appId: org.example.MopedMap
           steps:
-            - launchApp
             - assertVisible: { id: map.layers, timeout: 30 }
             - tapOn: { id: map.layers }
             - assertVisible: { id: background.blank, timeout: 15 }
           YAML
+          # The existing simctl-launched app should be in the foreground before Tapflow attaches.
+          xcrun simctl launch "$UDID" org.example.MopedMap
           xcrun simctl io "$UDID" recordVideo --codec=h264 "$proof/layers.mp4" >"$RUNNER_TEMP/video.log" 2>&1 & video=$!
           cat > replay.mjs <<'JS'
           import {randomBytes} from 'node:crypto';
@@ -107,10 +115,17 @@ jobs:
           const {id}=await upload.json();
           if(!Number.isSafeInteger(id)||id<1)throw new Error('No local build id');
           console.log('Uploaded simulator .app.zip to loopback relay: build #'+id);
-          const child=spawn(bin,['flow','run','smoke.yaml','--relay','ws://127.0.0.1:4000','--device',name,'--build',String(id),'--no-reset','--no-record','--junit',proof+'/result.xml','--artifacts',proof+'/failures'],{stdio:'inherit',env:{...process.env,TAPFLOW_TOKEN:token}});
+          const child=spawn(bin,['flow','run','smoke.yaml','--relay','ws://127.0.0.1:4000','--device',name,'--build',String(id),'--no-install','--no-reset','--no-record','--junit',proof+'/result.xml','--artifacts',proof+'/failures'],{stdio:'inherit',env:{...process.env,TAPFLOW_TOKEN:token}});
           child.once('error',e=>{console.error(e.message);process.exitCode=1;});child.once('exit',(code)=>{process.exitCode=code??1;});
           JS
+          set +e
           node replay.mjs "$tf" "$name" "$proof" "$RUNNER_TEMP/MopedMap.app.zip" | tee "$proof/flow.txt"
+          rc=${PIPESTATUS[0]}
+          set -e
+          if [[ "$rc" != 0 ]]; then
+            xcrun simctl io "$UDID" screenshot "$proof/02-failed-session.png" || true
+            echo "Tapflow exit $rc"; exit "$rc"
+          fi
           xcrun simctl io "$UDID" screenshot "$proof/layers.png"
           test -s "$proof/layers.png"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
