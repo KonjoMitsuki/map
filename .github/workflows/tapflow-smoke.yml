@@ -84,7 +84,33 @@ jobs:
             - assertVisible: { id: background.blank, timeout: 15 }
           YAML
           xcrun simctl io "$UDID" recordVideo --codec=h264 "$proof/layers.mp4" >"$RUNNER_TEMP/video.log" 2>&1 & video=$!
-          "$tf" flow run smoke.yaml --relay "$relay" --device "$name" --no-reset --no-record --junit "$proof/result.xml" --artifacts "$proof/failures" | tee "$proof/flow.txt"
+          cat > replay.mjs <<'JS'
+          import {randomBytes} from 'node:crypto';
+          import {readFile} from 'node:fs/promises';
+          import {spawn} from 'node:child_process';
+          const base='http://127.0.0.1:4000/api/v1', [bin, name, proof, zip] = process.argv.slice(2);
+          const check=async (url,init)=>{
+            const r=await fetch(base+url,{...init,redirect:'error'});
+            if(!r.ok)throw new Error(url+': HTTP '+r.status); return r;
+          };
+          const creds=JSON.stringify({email:'runner@example.invalid',password:randomBytes(32).toString('hex')});
+          const headers={'Content-Type':'application/json'};
+          await check('/auth/init',{method:'POST',headers,body:creds});
+          const login=await check('/auth/login',{method:'POST',headers,body:creds});
+          const cookie=login.headers.getSetCookie().map(x=>x.split(';')[0]).join('; ');
+          if(!cookie.includes('tapflow_token='))throw new Error('No loopback session cookie');
+          const response=await check('/tokens',{method:'POST',headers:{...headers,cookie},body:JSON.stringify({name:'single-smoke',scope:'view,builds:write',expires_in_days:1/24})});
+          const {token}=await response.json();
+          if(typeof token!=='string')throw new Error('No test token');
+          const file=new FormData();file.set('file',new Blob([await readFile(zip)],{type:'application/zip'}),'MopedMap.app.zip');
+          const upload=await check('/builds',{method:'POST',headers:{authorization:'Bearer '+token},body:file});
+          const {id}=await upload.json();
+          if(!Number.isSafeInteger(id)||id<1)throw new Error('No local build id');
+          console.log('Uploaded simulator .app.zip to loopback relay: build #'+id);
+          const child=spawn(bin,['flow','run','smoke.yaml','--relay','ws://127.0.0.1:4000','--device',name,'--build',String(id),'--no-reset','--no-record','--junit',proof+'/result.xml','--artifacts',proof+'/failures'],{stdio:'inherit',env:{...process.env,TAPFLOW_TOKEN:token}});
+          child.once('error',e=>{console.error(e.message);process.exitCode=1;});child.once('exit',(code)=>{process.exitCode=code??1;});
+          JS
+          node replay.mjs "$tf" "$name" "$proof" "$RUNNER_TEMP/MopedMap.app.zip" | tee "$proof/flow.txt"
           xcrun simctl io "$UDID" screenshot "$proof/layers.png"
           test -s "$proof/layers.png"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
