@@ -1,0 +1,96 @@
+name: Tapflow one-shot iOS simulation
+on:
+  push:
+    branches: [test/tapflow-hosted-mac-20261227]
+    paths: ['.github/workflows/tapflow-smoke.yml', 'scripts/tapflow-smoke/**']
+permissions:
+  contents: read
+jobs:
+  smoke:
+    if: github.event.repository.private == false
+    runs-on: macos-26
+    timeout-minutes: 27
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build MopedMap and identify the disposable simulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          sw_vers; xcodebuild -version; df -h .
+          mkdir -p "$RUNNER_TEMP/proof" "$RUNNER_TEMP/tap-flow-runtime"
+          bash scripts/build-ios.sh
+          app="$PWD/build/DerivedData/Build/Products/Debug-iphonesimulator/MopedMap.app"
+          test -d "$app"
+          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/MopedMap.app.zip"
+          udid=$(xcrun simctl list devices available -j | python3 -c 'import json,sys;print(next(d["udid"] for r,v in sorted(json.load(sys.stdin)["devices"].items(),reverse=True) if ".iOS-" in r for d in v if d["isAvailable"] and d["name"].startswith("iPhone")))')
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl install "$udid" "$app"
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+      - name: Install version-matched Tapflow CLI and check prerequisites
+        shell: bash
+        run: |
+          set -euo pipefail
+          export TAPFLOW_HOME="$RUNNER_TEMP/tap-flow-runtime"
+          node --version; npm --version
+          node -e 'const [a,b]=process.versions.node.split(".").map(Number);if(a<22||(a===22&&b<14))process.exit(1)'
+          cd "$TAPFLOW_HOME"
+          npm install --no-audit --no-fund --save-exact tapflow@0.38.0 @tapflowio/relay@0.38.0
+          ./node_modules/.bin/tapflow --version
+          ./node_modules/.bin/tapflow doctor ios --json || echo "See actual flow result; network extension and audio are not required."
+      - name: Start loopback-only relay; replay Map -> layers on iOS
+        shell: bash
+        run: |
+          set -euo pipefail
+          export TAPFLOW_HOME="$RUNNER_TEMP/tap-flow-runtime" TAPFLOW_AUDIO=off
+          export TAPFLOW_DATA_DIR="$TAPFLOW_HOME/data"
+          cd "$TAPFLOW_HOME"
+          mkdir -p "$TAPFLOW_DATA_DIR/uploads"; proof="$RUNNER_TEMP/proof"
+          cat > relay.mjs <<'JS'
+          import { initDb, RelayServer } from '@tapflowio/relay';
+          import path from 'node:path';
+          const data = process.env.TAPFLOW_DATA_DIR;
+          initDb(path.join(data, 'temp.db'));
+          const server = new RelayServer({port: 4000, listenHost: '127.0.0.1', uploadsDir: path.join(data,'uploads')});
+          await server.start();
+          JS
+          tf="$PWD/node_modules/.bin/tapflow"; relay=ws://127.0.0.1:4000
+          node relay.mjs >"$RUNNER_TEMP/relay.log" 2>&1 & rp=$!
+          ap=; video=
+          clean(){ if [[ -n "$video" ]]; then kill -INT "$video" 2>/dev/null || true; wait "$video" || true; fi; if [[ -n "$ap" ]]; then kill "$ap" 2>/dev/null || true; fi; kill "$rp" 2>/dev/null || true; }
+          trap clean EXIT
+          for i in {1..30}; do nc -z 127.0.0.1 4000 && break; kill -0 "$rp" || { tail -30 "$RUNNER_TEMP/relay.log"; exit 1; }; sleep 1; done
+          nc -z 127.0.0.1 4000
+          lsof -nP -iTCP:4000 -sTCP:LISTEN | tee "$proof/listener.txt"
+          grep -q '127.0.0.1:4000 (LISTEN)' "$proof/listener.txt"
+          "$tf" agent start --platform ios --device "$UDID" --relay "$relay" >"$RUNNER_TEMP/agent.log" 2>&1 & ap=$!
+          name=$(xcrun simctl list devices -j | jq -er --arg u "$UDID" '.devices[][] | select(.udid==$u) | .name')
+          ready=0
+          for i in {1..60}; do
+            "$tf" status --relay "$relay" > "$RUNNER_TEMP/status.log" 2>&1 || true
+            if grep -Fq "$name" "$RUNNER_TEMP/status.log"; then ready=1; break; fi
+            kill -0 "$ap" || break; sleep 2
+          done
+          if [[ "$ready" != 1 ]]; then cat "$RUNNER_TEMP/status.log"; tail -35 "$RUNNER_TEMP/agent.log"; fi
+          cat > smoke.yaml <<'YAML'
+          name: moped-map-layers
+          appId: org.example.MopedMap
+          steps:
+            - launchApp
+            - assertVisible: { id: map.layers, timeout: 30 }
+            - tapOn: { id: map.layers }
+            - assertVisible: { id: background.blank, timeout: 15 }
+          YAML
+          xcrun simctl io "$UDID" recordVideo --codec=h264 "$proof/layers.mp4" >"$RUNNER_TEMP/video.log" 2>&1 & video=$!
+          "$tf" flow run smoke.yaml --relay "$relay" --device "$name" --no-reset --no-record --junit "$proof/result.xml" --artifacts "$proof/failures" | tee "$proof/flow.txt"
+          xcrun simctl io "$UDID" screenshot "$proof/layers.png"
+          test -s "$proof/layers.png"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: tapflow-simulator-evidence
+          path: ${{ runner.temp }}/proof
+          retention-days: 1
+          if-no-files-found: ignore
